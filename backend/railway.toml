@@ -2,4 +2,4 @@
 builder = "NIXPACKS"
 
 [build.env]
-NIXPACKS_NODE_VERSION = "20"
+NIXPACKS_NODE_VERSION = "22"
