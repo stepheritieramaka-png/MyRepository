@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent } from "@/components/ui/card"
-import { ResultCard } from "@/components/consultation/result-card"
+import { ResultCard } from "@/components/features/consultation/result-card"
 import { mockResults, type Result } from "@/lib/mock-data"
 
 export function ConsultationForm() {
