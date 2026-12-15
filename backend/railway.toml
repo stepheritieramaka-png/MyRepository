@@ -6,5 +6,5 @@ NIXPACKS_NODE_VERSION = "22"
 NPM_FLAGS = "--legacy-peer-deps"
 
 [build]
-buildCommand = "npm install && npm start"
+buildCommand = "npm install"
 startCommand = "npm start"
