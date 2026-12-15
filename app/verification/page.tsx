@@ -1,6 +1,6 @@
 import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
-import { VerificationModule } from "@/components/features/verification/verification-module"
+import { VerificationModule } from "@/components/verification/verification-module"
 
 export const metadata = {
   title: "Verification d'Authenticite - ExamNation",

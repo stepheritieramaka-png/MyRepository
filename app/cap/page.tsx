@@ -1,7 +1,7 @@
 'use client'
 
-import { ConsultationForm } from "@/components/features/consultation/consultation-form"
-import { ResultCard } from "@/components/features/consultation/result-card"
+import { ConsultationForm } from "@/components/consultation/consultation-form"
+import { ResultCard } from "@/components/consultation/result-card"
 import { useState } from "react"
 import { mockResults } from "@/lib/mock-data"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"

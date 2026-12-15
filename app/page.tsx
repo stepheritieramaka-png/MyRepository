@@ -1,9 +1,9 @@
 import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
-import { HeroSection } from "@/components/features/landing/hero-section"
-import { FeaturesSection } from "@/components/features/landing/features-section"
-import { ExamsSection } from "@/components/features/landing/exams-section"
-import { CTASection } from "@/components/features/landing/cta-section"
+import { HeroSection } from "@/components/landing/hero-section"
+import { FeaturesSection } from "@/components/landing/features-section"
+import { ExamsSection } from "@/components/landing/exams-section"
+import { CTASection } from "@/components/landing/cta-section"
 
 export default function HomePage() {
   return (

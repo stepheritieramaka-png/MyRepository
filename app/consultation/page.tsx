@@ -1,6 +1,6 @@
 import { SiteHeader } from "@/components/site-header"
 import { SiteFooter } from "@/components/site-footer"
-import { ConsultationForm } from "@/components/features/consultation/consultation-form"
+import { ConsultationForm } from "@/components/consultation/consultation-form"
 
 export const metadata = {
   title: "Consulter les Resultats - ExamNation",
