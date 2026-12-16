@@ -118,17 +118,16 @@ export default function AdminResultatsPage() {
             ) : (
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-muted/50 p-10">
-                  <div className="text-center">
+                  <div className="text-center w-full max-w-md">
                     <Upload className="mx-auto h-10 w-10 text-muted-foreground/40" />
                     <p className="mt-3 text-sm font-medium text-foreground">Deposez votre fichier ici</p>
                     <p className="mt-1 text-xs text-muted-foreground">Formats acceptes : .csv (max 50 Mo)</p>
-                    <div className="mt-4">
+                    <div className="mt-4 w-full">
                       <input
-                        ref={fileInputRef}
                         type="file"
                         accept=".csv"
                         onChange={(e) => setFile(e.target.files?.[0] || null)}
-                        className="text-sm"
+                        className="w-full text-sm border border-border rounded-md p-2 bg-background"
                       />
                     </div>
                     {file && <p className="mt-2 text-sm text-primary">Fichier selectionne: {file.name}</p>}
