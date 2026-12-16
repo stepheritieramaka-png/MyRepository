@@ -117,28 +117,21 @@ export default function AdminResultatsPage() {
               </div>
             ) : (
               <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-center rounded-xl border-2 border-dashed border-border bg-muted/50 p-10">
+                <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-muted/50 p-10">
                   <div className="text-center">
                     <Upload className="mx-auto h-10 w-10 text-muted-foreground/40" />
                     <p className="mt-3 text-sm font-medium text-foreground">Deposez votre fichier ici</p>
                     <p className="mt-1 text-xs text-muted-foreground">Formats acceptes : .csv (max 50 Mo)</p>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept=".csv"
-                      onChange={(e) => setFile(e.target.files?.[0] || null)}
-                      className="hidden"
-                      id="file-upload"
-                    />
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="mt-4"
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      Parcourir les fichiers
-                    </Button>
-                    {file && <p className="mt-2 text-sm text-primary">{file.name}</p>}
+                    <div className="mt-4">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".csv"
+                        onChange={(e) => setFile(e.target.files?.[0] || null)}
+                        className="text-sm"
+                      />
+                    </div>
+                    {file && <p className="mt-2 text-sm text-primary">Fichier selectionne: {file.name}</p>}
                   </div>
                 </div>
                 {importError && (
