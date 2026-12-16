@@ -122,17 +122,25 @@ export default function AdminResultatsPage() {
                     <p className="mt-3 text-sm font-medium text-foreground">Deposez votre fichier ici</p>
                     <p className="mt-1 text-xs text-muted-foreground">Formats acceptes : .csv (max 50 Mo)</p>
                     <input
+                      ref={(input) => {
+                        if (input) {
+                          window.fileInput = input
+                        }
+                      }}
                       type="file"
                       accept=".csv"
                       onChange={(e) => setFile(e.target.files?.[0] || null)}
                       className="hidden"
                       id="file-upload"
                     />
-                    <label htmlFor="file-upload">
-                      <Button variant="outline" size="sm" className="mt-4 cursor-pointer" as="span">
-                        Parcourir les fichiers
-                      </Button>
-                    </label>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="mt-4"
+                      onClick={() => (window as any).fileInput?.click()}
+                    >
+                      Parcourir les fichiers
+                    </Button>
                     {file && <p className="mt-2 text-sm text-primary">{file.name}</p>}
                   </div>
                 </div>
