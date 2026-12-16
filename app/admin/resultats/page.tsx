@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState, useMemo, useRef } from "react"
 import { Upload, Search, Download, Eye, Lock, CheckCircle, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -20,6 +20,7 @@ export default function AdminResultatsPage() {
   const [importError, setImportError] = useState("")
   const [importResults, setImportResults] = useState<any>(null)
   const [file, setFile] = useState<File | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const filteredResults = useMemo(() => {
     return mockResults
@@ -122,11 +123,7 @@ export default function AdminResultatsPage() {
                     <p className="mt-3 text-sm font-medium text-foreground">Deposez votre fichier ici</p>
                     <p className="mt-1 text-xs text-muted-foreground">Formats acceptes : .csv (max 50 Mo)</p>
                     <input
-                      ref={(input) => {
-                        if (input) {
-                          window.fileInput = input
-                        }
-                      }}
+                      ref={fileInputRef}
                       type="file"
                       accept=".csv"
                       onChange={(e) => setFile(e.target.files?.[0] || null)}
@@ -137,7 +134,7 @@ export default function AdminResultatsPage() {
                       variant="outline" 
                       size="sm" 
                       className="mt-4"
-                      onClick={() => (window as any).fileInput?.click()}
+                      onClick={() => fileInputRef.current?.click()}
                     >
                       Parcourir les fichiers
                     </Button>
