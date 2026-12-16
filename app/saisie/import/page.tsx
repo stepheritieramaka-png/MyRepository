@@ -100,10 +100,52 @@ export default function SaisieImportPage() {
   const [addSeriesOpen, setAddSeriesOpen] = useState(false)
   const [newSeriesCode, setNewSeriesCode] = useState("")
   const [newSeriesName, setNewSeriesName] = useState("")
+  const [file, setFile] = useState<File | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [importError, setImportError] = useState("")
+  const [importResults, setImportResults] = useState<any>(null)
 
-  const handleFileUpload = () => {
-    setFileUploaded(true)
-    setImportRows(mockImportRows)
+  const handleFileUpload = async () => {
+    if (!file) {
+      setImportError("Veuillez sélectionner un fichier")
+      return
+    }
+
+    setImporting(true)
+    setImportError("")
+
+    const formData = new FormData()
+    formData.append('file', file)
+
+    try {
+      const response = await fetch('/api/import-notes', {
+        method: 'POST',
+        body: formData
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        setImportResults(data.results)
+        setFileUploaded(true)
+        // Convertir les résultats en format ImportRow
+        const rows: ImportRow[] = data.results.details.map((d: any, idx: number) => ({
+          id: idx + 1,
+          matricule: d.matricule,
+          nom: "N/A",
+          prenom: "N/A",
+          status: d.status === 'success' ? 'valide' : 'erreur',
+          errors: d.status === 'error' ? [d.error] : []
+        }))
+        setImportRows(rows)
+      } else {
+        setImportError(data.error || "Erreur lors de l'import")
+      }
+    } catch (error) {
+      setImportError("Erreur de connexion au serveur")
+    } finally {
+      setImporting(false)
+    }
   }
 
   const handleValidate = () => {
@@ -255,10 +297,37 @@ export default function SaisieImportPage() {
             <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-muted/50 p-10">
               <Upload className="mb-4 h-12 w-12 text-muted-foreground/40" />
               <p className="mb-2 text-sm font-medium text-foreground">Deposez votre fichier ici</p>
-              <p className="mb-4 text-xs text-muted-foreground">Formats acceptes : .csv, .xlsx (max 50 Mo)</p>
-              <Button onClick={handleFileUpload}>
+              <p className="mb-4 text-xs text-muted-foreground">Formats acceptes : .csv (max 50 Mo)</p>
+              <div className="w-full max-w-md">
+                <input
+                  type="file"
+                  accept=".csv"
+                  onChange={(e) => setFile(e.target.files?.[0] || null)}
+                  className="w-full text-sm border border-border rounded-md p-2 bg-background"
+                />
+                {file && <p className="mt-2 text-sm text-primary">Fichier selectionne: {file.name}</p>}
+              </div>
+              {importError && (
+                <div className="mt-4 flex items-center gap-2 rounded-lg bg-destructive/10 p-3">
+                  <XCircle className="h-5 w-5 text-destructive" />
+                  <p className="text-sm text-destructive">{importError}</p>
+                </div>
+              )}
+              <Button 
+                onClick={handleFileUpload} 
+                disabled={!file || importing}
+                className="mt-4"
+              >
                 <Upload className="mr-2 h-4 w-4" />
-                Parcourir les fichiers
+                {importing ? 'Import en cours...' : 'Importer'}
+              </Button>
+              <Button 
+                variant="outline"
+                onClick={() => window.open('/import-template.csv', '_blank')}
+                className="mt-2"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Telecharger Template CSV
               </Button>
             </div>
           </CardContent>
