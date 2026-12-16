@@ -14,13 +14,7 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Temporarily disabled for deployment
-    return NextResponse.json({
-      error: 'Base de données temporairement désactivée pour le déploiement',
-      status: 503
-    })
-
-    /*
+    // Vérifier l'utilisateur
     const user = await prisma.user.findUnique({
       where: { email },
     })
@@ -73,7 +67,6 @@ export async function POST(request: NextRequest) {
       user: userWithoutPassword,
       message: 'Connexion réussie',
     })
-    */
   } catch (error) {
     console.error('Erreur de connexion:', error)
     return NextResponse.json(
