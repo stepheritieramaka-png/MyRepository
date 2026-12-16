@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useMemo } from "react"
-import { Upload, Search, Download, Eye, Lock, CheckCircle } from "lucide-react"
+import { Upload, Search, Download, Eye, Lock, CheckCircle, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -16,6 +16,10 @@ export default function AdminResultatsPage() {
   const [search, setSearch] = useState("")
   const [showImport, setShowImport] = useState(false)
   const [importDone, setImportDone] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [importError, setImportError] = useState("")
+  const [importResults, setImportResults] = useState<any>(null)
+  const [file, setFile] = useState<File | null>(null)
 
   const filteredResults = useMemo(() => {
     return mockResults
@@ -29,9 +33,39 @@ export default function AdminResultatsPage() {
       .slice(0, 25)
   }, [examType, session, search])
 
-  function handleImport() {
+  async function handleImport() {
+    if (!file) {
+      setImportError("Veuillez sélectionner un fichier")
+      return
+    }
+
+    setImporting(true)
+    setImportError("")
     setImportDone(false)
-    setTimeout(() => setImportDone(true), 1500)
+    setImportResults(null)
+
+    const formData = new FormData()
+    formData.append('file', file)
+
+    try {
+      const response = await fetch('/api/import-notes', {
+        method: 'POST',
+        body: formData
+      })
+
+      const data = await response.json()
+
+      if (response.ok) {
+        setImportResults(data.results)
+        setImportDone(true)
+      } else {
+        setImportError(data.error || "Erreur lors de l'import")
+      }
+    } catch (error) {
+      setImportError("Erreur de connexion au serveur")
+    } finally {
+      setImporting(false)
+    }
   }
 
   return (
@@ -61,12 +95,24 @@ export default function AdminResultatsPage() {
           </CardHeader>
           <CardContent className="p-6">
             {importDone ? (
-              <div className="flex items-center gap-3 rounded-lg bg-secondary/10 p-4">
-                <CheckCircle className="h-6 w-6 text-secondary" />
-                <div>
-                  <p className="font-semibold text-foreground">Import reussi</p>
-                  <p className="text-sm text-muted-foreground">12 450 notes ont ete importees avec succes.</p>
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center gap-3 rounded-lg bg-secondary/10 p-4">
+                  <CheckCircle className="h-6 w-6 text-secondary" />
+                  <div>
+                    <p className="font-semibold text-foreground">Import reussi</p>
+                    <p className="text-sm text-muted-foreground">{importResults?.success} notes importees avec succes, {importResults?.errors} erreurs.</p>
+                  </div>
                 </div>
+                {importResults?.details && importResults.details.filter((d: any) => d.status === 'error').length > 0 && (
+                  <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+                    <p className="font-semibold text-destructive mb-2">Erreurs ({importResults.details.filter((d: any) => d.status === 'error').length})</p>
+                    <div className="max-h-40 overflow-y-auto text-sm">
+                      {importResults.details.filter((d: any) => d.status === 'error').map((d: any, idx: number) => (
+                        <div key={idx} className="py-1 text-muted-foreground">{d.matricule}: {d.error}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="flex flex-col gap-4">
@@ -74,12 +120,35 @@ export default function AdminResultatsPage() {
                   <div className="text-center">
                     <Upload className="mx-auto h-10 w-10 text-muted-foreground/40" />
                     <p className="mt-3 text-sm font-medium text-foreground">Deposez votre fichier ici</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Formats acceptes : .csv, .xlsx (max 50 Mo)</p>
-                    <Button variant="outline" size="sm" className="mt-4" onClick={handleImport}>
-                      Parcourir les fichiers
-                    </Button>
+                    <p className="mt-1 text-xs text-muted-foreground">Formats acceptes : .csv (max 50 Mo)</p>
+                    <input
+                      type="file"
+                      accept=".csv"
+                      onChange={(e) => setFile(e.target.files?.[0] || null)}
+                      className="hidden"
+                      id="file-upload"
+                    />
+                    <label htmlFor="file-upload">
+                      <Button variant="outline" size="sm" className="mt-4 cursor-pointer" as="span">
+                        Parcourir les fichiers
+                      </Button>
+                    </label>
+                    {file && <p className="mt-2 text-sm text-primary">{file.name}</p>}
                   </div>
                 </div>
+                {importError && (
+                  <div className="flex items-center gap-3 rounded-lg bg-destructive/10 p-4">
+                    <XCircle className="h-6 w-6 text-destructive" />
+                    <p className="text-sm text-destructive">{importError}</p>
+                  </div>
+                )}
+                <Button 
+                  onClick={handleImport} 
+                  disabled={!file || importing}
+                  className="w-full"
+                >
+                  {importing ? 'Import en cours...' : 'Importer'}
+                </Button>
               </div>
             )}
           </CardContent>
