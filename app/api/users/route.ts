@@ -4,10 +4,19 @@ import bcrypt from 'bcryptjs'
 
 export async function GET(request: NextRequest) {
   try {
-    return NextResponse.json({
-      error: 'Base de données temporairement désactivée pour le déploiement',
-      status: 503
+    const users = await prisma.user.findMany({
+      select: {
+        id: true,
+        email: true,
+        nom: true,
+        prenom: true,
+        role: true,
+        status: true,
+        lastLogin: true
+      }
     })
+
+    return NextResponse.json(users)
   } catch (error) {
     console.error('Erreur de récupération des utilisateurs:', error)
     return NextResponse.json(
@@ -19,10 +28,17 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    return NextResponse.json({
-      error: 'Base de données temporairement désactivée pour le déploiement',
-      status: 503
+    const body = await request.json()
+    const hashedPassword = await bcrypt.hash(body.password, 10)
+
+    const user = await prisma.user.create({
+      data: {
+        ...body,
+        password: hashedPassword
+      }
     })
+
+    return NextResponse.json(user, { status: 201 })
   } catch (error) {
     console.error('Erreur de création d\'utilisateur:', error)
     return NextResponse.json(

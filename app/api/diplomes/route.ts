@@ -3,10 +3,13 @@ import { prisma } from '@/lib/prisma'
 
 export async function GET(request: NextRequest) {
   try {
-    return NextResponse.json({
-      error: 'Base de données temporairement désactivée pour le déploiement',
-      status: 503
+    const diplomes = await prisma.diplomeRequest.findMany({
+      include: {
+        candidat: true
+      }
     })
+
+    return NextResponse.json(diplomes)
   } catch (error) {
     console.error('Erreur de récupération des demandes de diplôme:', error)
     return NextResponse.json(
@@ -18,10 +21,12 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    return NextResponse.json({
-      error: 'Base de données temporairement désactivée pour le déploiement',
-      status: 503
+    const body = await request.json()
+    const diplome = await prisma.diplomeRequest.create({
+      data: body
     })
+
+    return NextResponse.json(diplome, { status: 201 })
   } catch (error) {
     console.error('Erreur de création de demande de diplôme:', error)
     return NextResponse.json(

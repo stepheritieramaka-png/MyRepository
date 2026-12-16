@@ -3,10 +3,13 @@ import { prisma } from '@/lib/prisma'
 
 export async function GET(request: NextRequest) {
   try {
-    return NextResponse.json({
-      error: 'Base de données temporairement désactivée pour le déploiement',
-      status: 503
+    const reclamations = await prisma.reclamation.findMany({
+      include: {
+        candidat: true
+      }
     })
+
+    return NextResponse.json(reclamations)
   } catch (error) {
     console.error('Erreur de récupération des réclamations:', error)
     return NextResponse.json(
@@ -18,10 +21,12 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    return NextResponse.json({
-      error: 'Base de données temporairement désactivée pour le déploiement',
-      status: 503
+    const body = await request.json()
+    const reclamation = await prisma.reclamation.create({
+      data: body
     })
+
+    return NextResponse.json(reclamation, { status: 201 })
   } catch (error) {
     console.error('Erreur de création de réclamation:', error)
     return NextResponse.json(
