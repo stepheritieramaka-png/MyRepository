@@ -77,9 +77,9 @@ export default function AdminResultatsPage() {
           <p className="mt-1 text-sm text-muted-foreground">Importez, gerez et publiez les resultats d{"'"}examens</p>
         </div>
         <div className="flex gap-3">
-          <Button variant="outline" size="sm">
+          <Button variant="outline" size="sm" onClick={() => window.open('/import-template.csv', '_blank')}>
             <Download className="mr-2 h-4 w-4" />
-            Exporter CSV
+            Telecharger Template CSV
           </Button>
           <Button size="sm" onClick={() => setShowImport(!showImport)}>
             <Upload className="mr-2 h-4 w-4" />
