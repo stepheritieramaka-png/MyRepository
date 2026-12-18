@@ -31,7 +31,7 @@ const mockSubscriptions: Subscription[] = [
     examen: "BAC",
     session: "2024",
     email: "jean.rakoto@email.com",
-    telephone: "+261 34 12 345 67",
+    telephone: "+XX XX XXX XX XX",
     emailActive: true,
     smsActive: true,
     statut: "actif",
@@ -43,7 +43,7 @@ const mockSubscriptions: Subscription[] = [
     examen: "BEPC",
     session: "2024",
     email: "marie.rabe@email.com",
-    telephone: "+261 33 98 765 43",
+    telephone: "+XX XX XXX XX XX",
     emailActive: true,
     smsActive: false,
     statut: "envoye",
@@ -213,7 +213,7 @@ export function NotificationsModule() {
                       <Label htmlFor="telephone">Numero de telephone</Label>
                       <Input
                         id="telephone"
-                        placeholder="+261 34 00 000 00"
+                        placeholder="+XX XX XXX XX XX"
                         value={formData.telephone}
                         onChange={(e) => setFormData({...formData, telephone: e.target.value})}
                       />

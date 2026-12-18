@@ -1,12 +1,12 @@
 "use client"
 
-import { useState, useMemo, useEffect } from "react"
+import { useState, useEffect } from "react"
 import { Users, CheckCircle, TrendingUp, Award, FileText, FileSpreadsheet, Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
-import { getExamStats, type ExamType } from "@/lib/mock-data"
+import { getExamStats, type ExamStats, type ExamType } from "@/lib/mock-data"
 import { StatsCharts } from "@/components/stats/stats-charts"
 
 const bacSeries = [
@@ -30,7 +30,46 @@ export function StatsDashboard() {
   const [selectedSeries, setSelectedSeries] = useState("all")
   const [mounted, setMounted] = useState(false)
 
-  const stats = useMemo(() => getExamStats(examType, parseInt(session)), [examType, session])
+  const [stats, setStats] = useState<ExamStats>(() => getExamStats(examType, parseInt(session)))
+  const [loadingStats, setLoadingStats] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    setLoadingStats(true)
+    fetch(`/api/stats?type=${examType}&year=${session}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled) return
+        const found = data?.exams?.find((e: any) => e.examType === examType)
+        if (found) {
+          setStats({
+            examType,
+            session: parseInt(session),
+            totalCandidats: found.totalCandidats,
+            totalAdmis: found.totalAdmis,
+            tauxReussite: found.tauxReussite,
+            tauxFilles: found.tauxFilles,
+            tauxGarcons: found.tauxGarcons,
+            mentionTresBien: found.mentionTresBien,
+            mentionBien: found.mentionBien,
+            mentionAssezBien: found.mentionAssezBien,
+            mentionPassable: found.mentionPassable,
+            regionales: found.regionales || [],
+            evolutionAnnuelle: found.evolutionAnnuelle || [],
+            matieresFaibles: found.matieresFaibles || [],
+          })
+        } else {
+          setStats(getExamStats(examType, parseInt(session)))
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setStats(getExamStats(examType, parseInt(session)))
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingStats(false)
+      })
+    return () => { cancelled = true }
+  }, [examType, session])
 
   const handleExamTypeChange = (v: string) => {
     setExamType(v as ExamType)

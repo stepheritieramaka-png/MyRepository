@@ -25,46 +25,46 @@ import {
 const presidentsData = [
   { 
     id: "PRE001", 
-    nom: "NGUEMA", 
+    nom: "RAKOTO", 
     prenom: "Jean-Baptiste", 
-    telephone: "+236 72 00 11 22", 
-    email: "jb.nguema@education.cf",
+    telephone: "+261 72 00 11 22", 
+    email: "jb.rakoto@education.mg",
     grade: "Inspecteur General",
-    region: "Bangui",
-    centreActuel: "Centre Barthelemy Boganda",
+    region: "Analamanga",
+    centreActuel: "Centre Andohalo",
     statut: "actif"
   },
   { 
     id: "PRE002", 
-    nom: "KOLINGBA", 
+    nom: "ANDRIANARISOA", 
     prenom: "Marie", 
-    telephone: "+236 72 33 44 55", 
-    email: "m.kolingba@education.cf",
+    telephone: "+261 72 33 44 55", 
+    email: "m.andrianarisoa@education.mg",
     grade: "Inspecteur",
-    region: "Ombella-M'Poko",
-    centreActuel: "Centre de Bimbo",
+    region: "Vakinankaratra",
+    centreActuel: "Centre de Toamasina",
     statut: "actif"
   },
   { 
     id: "PRE003", 
-    nom: "ZIGUELE", 
+    nom: "RAJAONARISON", 
     prenom: "Pierre", 
-    telephone: "+236 72 66 77 88", 
-    email: "p.ziguele@education.cf",
+    telephone: "+261 72 66 77 88", 
+    email: "p.rajaonarison@education.mg",
     grade: "Directeur Academique",
-    region: "Ouaka",
+    region: "Alaotra Mangoro",
     centreActuel: null,
     statut: "disponible"
   },
   { 
     id: "PRE004", 
-    nom: "TOUADERA", 
+    nom: "RANDRIAMIHARISOA", 
     prenom: "Sophie", 
-    telephone: "+236 72 99 00 11", 
-    email: "s.touadera@education.cf",
+    telephone: "+261 72 99 00 11", 
+    email: "s.randriamiharisoa@education.mg",
     grade: "Inspecteur",
-    region: "Haute-Kotto",
-    centreActuel: "Centre de Bria",
+    region: "Atsimo-Atsinanana",
+    centreActuel: "Centre de Fianarantsoa",
     statut: "actif"
   },
 ]
@@ -74,9 +74,9 @@ const centresData = [
   { 
     id: "CEN001", 
     numero: "001", 
-    nom: "Centre Barthelemy Boganda", 
-    localisation: "Avenue de l'Independance, Bangui",
-    region: "Bangui",
+    nom: "Centre Andohalo", 
+    localisation: "Avenue de l'Independance, Antananarivo",
+    region: "Analamanga",
     typeExamen: "BAC",
     capacite: 500,
     presidentId: "PRE001",
@@ -85,9 +85,9 @@ const centresData = [
   { 
     id: "CEN002", 
     numero: "002", 
-    nom: "Centre de Bimbo", 
-    localisation: "Rue Principale, Bimbo",
-    region: "Ombella-M'Poko",
+    nom: "Centre de Toamasina", 
+    localisation: "Rue Principale, Toamasina",
+    region: "Vakinankaratra",
     typeExamen: "BEPC",
     capacite: 350,
     presidentId: "PRE002",
@@ -97,8 +97,8 @@ const centresData = [
     id: "CEN003", 
     numero: "003", 
     nom: "Centre Lycee Technique", 
-    localisation: "Quartier Lakouanga, Bangui",
-    region: "Bangui",
+    localisation: "Quartier Andafiavaratra, Antananarivo",
+    region: "Analamanga",
     typeExamen: "CAP",
     capacite: 200,
     presidentId: null,
@@ -107,9 +107,9 @@ const centresData = [
   { 
     id: "CEN004", 
     numero: "004", 
-    nom: "Centre de Bria", 
-    localisation: "Centre-ville, Bria",
-    region: "Haute-Kotto",
+    nom: "Centre de Fianarantsoa", 
+    localisation: "Centre-ville, Fianarantsoa",
+    region: "Atsimo-Atsinanana",
     typeExamen: "CEPE",
     capacite: 400,
     presidentId: "PRE004",
@@ -119,16 +119,17 @@ const centresData = [
 
 // Historique des affectations
 const historiqueAffectations = [
-  { id: 1, presidentId: "PRE001", presidentNom: "NGUEMA Jean-Baptiste", centreNom: "Centre Barthelemy Boganda", dateDebut: "01/09/2024", dateFin: null, session: "2025" },
-  { id: 2, presidentId: "PRE002", presidentNom: "KOLINGBA Marie", centreNom: "Centre de Bimbo", dateDebut: "01/09/2024", dateFin: null, session: "2025" },
-  { id: 3, presidentId: "PRE001", presidentNom: "NGUEMA Jean-Baptiste", centreNom: "Centre Lycee Technique", dateDebut: "01/09/2023", dateFin: "30/08/2024", session: "2024" },
-  { id: 4, presidentId: "PRE003", presidentNom: "ZIGUELE Pierre", centreNom: "Centre de Bambari", dateDebut: "01/09/2023", dateFin: "30/08/2024", session: "2024" },
+  { id: 1, presidentId: "PRE001", presidentNom: "RAKOTO Jean-Baptiste", centreNom: "Centre Andohalo", dateDebut: "01/09/2024", dateFin: null, session: "2025" },
+  { id: 2, presidentId: "PRE002", presidentNom: "ANDRIANARISOA Marie", centreNom: "Centre de Toamasina", dateDebut: "01/09/2024", dateFin: null, session: "2025" },
+  { id: 3, presidentId: "PRE001", presidentNom: "RAKOTO Jean-Baptiste", centreNom: "Centre Lycee Technique", dateDebut: "01/09/2023", dateFin: "30/08/2024", session: "2024" },
+  { id: 4, presidentId: "PRE003", presidentNom: "RAJAONARISON Pierre", centreNom: "Centre de Bambari", dateDebut: "01/09/2023", dateFin: "30/08/2024", session: "2024" },
 ]
 
 const regions = [
-  "Bangui", "Ombella-M'Poko", "Lobaye", "Mambere-Kadei", "Nana-Mambere",
-  "Ouham", "Ouham-Pende", "Kemo", "Nana-Gribizi", "Ouaka", "Basse-Kotto",
-  "Mbomou", "Haut-Mbomou", "Haute-Kotto", "Bamingui-Bangoran", "Vakaga", "Sangha-Mbaere"
+  "Analamanga", "Vakinankaratra", "Haute Matsiatra", "Atsinanana", "Boeny",
+  "Alaotra Mangoro", "Atsimo-Atsinanana", "Androy", "Anosy", "Menabe",
+  "Melaky", "Diana", "Sava", "Itasy", "Amoron'i Mania", "Atsimo-Andrefana",
+  "Ihorombe", "Vatovavy"
 ]
 
 const grades = [
@@ -232,7 +233,7 @@ export default function AdminCentresPage() {
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
                           <Label>Telephone</Label>
-                          <Input placeholder="+236 XX XX XX XX" />
+                          <Input placeholder="+261 XX XX XX XX" />
                         </div>
                         <div className="space-y-2">
                           <Label>Email</Label>

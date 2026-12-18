@@ -1,54 +1,55 @@
 "use client"
 
-import { useState } from "react"
-import { Search, Filter, Download, Eye } from "lucide-react"
+import { useState, useEffect, useMemo } from "react"
+import { Search, Download, Eye } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import Link from "next/link"
+
+const MENTION_LABELS: Record<string, string> = {
+  TRES_BIEN: "Très Bien",
+  BIEN: "Bien",
+  ASSEZ_BIEN: "Assez Bien",
+  PASSABLE: "Passable",
+  INSUFFISANT: "Insuffisant",
+}
+
+const DECISION_LABELS: Record<string, string> = {
+  ADMIS: "Admis",
+  AJOURNE: "Ajourné",
+  NON_ADMIS: "Non admis",
+}
 
 export default function CandidatResultatsPage() {
+  const [results, setResults] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [filterExam, setFilterExam] = useState("all")
   const [filterYear, setFilterYear] = useState("all")
 
-  const mockResults = [
-    {
-      id: 1,
-      examen: "BAC",
-      session: "2025",
-      serie: "A",
-      moyenne: 14.5,
-      mention: "Bien",
-      decision: "Admis",
-      rang: 15,
-      datePublication: "15/07/2025",
-      codeVerification: "ABC123",
-    },
-    {
-      id: 2,
-      examen: "BEPC",
-      session: "2022",
-      serie: "-",
-      moyenne: 12.8,
-      mention: "Assez Bien",
-      decision: "Admis",
-      rang: 42,
-      datePublication: "10/08/2022",
-      codeVerification: "XYZ789",
-    },
-  ]
+  useEffect(() => {
+    fetch("/api/candidat")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => setResults(data?.candidat?.resultats || []))
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
 
-  const filteredResults = mockResults.filter((result) => {
+  const years = useMemo(
+    () => [...new Set(results.map((r) => String(r.exam?.year)))].sort((a, b) => Number(b) - Number(a)),
+    [results]
+  )
+
+  const filteredResults = results.filter((r) => {
     const matchSearch =
       !search ||
-      result.examen.toLowerCase().includes(search.toLowerCase()) ||
-      result.serie.toLowerCase().includes(search.toLowerCase())
-    const matchExam = filterExam === "all" || result.examen === filterExam
-    const matchYear = filterYear === "all" || result.session === filterYear
+      (r.exam?.type || "").toLowerCase().includes(search.toLowerCase()) ||
+      (r.exam?.nom || "").toLowerCase().includes(search.toLowerCase())
+    const matchExam = filterExam === "all" || r.exam?.type === filterExam
+    const matchYear = filterYear === "all" || String(r.exam?.year) === filterYear
     return matchSearch && matchExam && matchYear
   })
 
@@ -67,7 +68,7 @@ export default function CandidatResultatsPage() {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Examen, série..."
+                placeholder="Examen, session..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-9 bg-background"
@@ -82,9 +83,9 @@ export default function CandidatResultatsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tous</SelectItem>
-                <SelectItem value="BAC">BAC</SelectItem>
-                <SelectItem value="BEPC">BEPC</SelectItem>
-                <SelectItem value="CEPE">CEPE</SelectItem>
+                {["CEPE", "BEPC", "BAC", "CAP", "CONCOURS"].map((t) => (
+                  <SelectItem key={t} value={t}>{t === "CONCOURS" ? "Concours" : t}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -96,14 +97,13 @@ export default function CandidatResultatsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Toutes</SelectItem>
-                <SelectItem value="2025">2025</SelectItem>
-                <SelectItem value="2024">2024</SelectItem>
-                <SelectItem value="2023">2023</SelectItem>
-                <SelectItem value="2022">2022</SelectItem>
+                {years.map((y) => (
+                  <SelectItem key={y} value={y}>{y}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
-          <Button variant="outline">
+          <Button variant="outline" disabled>
             <Download className="mr-2 h-4 w-4" />
             Exporter
           </Button>
@@ -121,42 +121,42 @@ export default function CandidatResultatsPage() {
               <TableRow>
                 <TableHead>Examen</TableHead>
                 <TableHead>Session</TableHead>
-                <TableHead>Série</TableHead>
                 <TableHead>Moyenne</TableHead>
                 <TableHead>Mention</TableHead>
                 <TableHead>Décision</TableHead>
                 <TableHead>Rang</TableHead>
                 <TableHead>Code Vérification</TableHead>
-                <TableHead>Date Publication</TableHead>
+                <TableHead>Statut</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredResults.map((result) => (
-                <TableRow key={result.id}>
-                  <TableCell className="font-medium">{result.examen}</TableCell>
-                  <TableCell>{result.session}</TableCell>
-                  <TableCell>{result.serie || "-"}</TableCell>
-                  <TableCell>{result.moyenne.toFixed(2)}</TableCell>
-                  <TableCell>{result.mention}</TableCell>
+              {filteredResults.map((r) => (
+                <TableRow key={r.id}>
+                  <TableCell className="font-medium">{r.exam?.type} {r.exam?.year}</TableCell>
+                  <TableCell>{r.exam?.session === "RATTRAPAGE" ? "Rattrapage" : "Normale"}</TableCell>
+                  <TableCell>{r.moyenne?.toFixed(2)}</TableCell>
+                  <TableCell>{MENTION_LABELS[r.mention] || "-"}</TableCell>
                   <TableCell>
-                    <Badge className={result.decision === "Admis" ? "bg-secondary text-secondary-foreground" : "bg-destructive text-destructive-foreground"}>
-                      {result.decision}
+                    <Badge className={r.decision === "ADMIS" ? "bg-secondary text-secondary-foreground" : "bg-destructive text-destructive-foreground"}>
+                      {DECISION_LABELS[r.decision] || r.decision}
                     </Badge>
                   </TableCell>
-                  <TableCell>{result.rang}</TableCell>
-                  <TableCell className="font-mono">{result.codeVerification}</TableCell>
-                  <TableCell>{result.datePublication}</TableCell>
+                  <TableCell>{r.rang ?? "-"}</TableCell>
+                  <TableCell className="font-mono text-xs">{r.codeVerification}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{r.exam?.published ? "Publié" : "Non publié"}</Badge>
+                  </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" disabled>
                       <Eye className="h-4 w-4" />
                     </Button>
                   </TableCell>
                 </TableRow>
               ))}
-              {filteredResults.length === 0 && (
+              {!loading && filteredResults.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={10} className="px-6 py-10 text-center text-muted-foreground">
+                  <TableCell colSpan={9} className="px-6 py-10 text-center text-muted-foreground">
                     Aucun résultat trouvé.
                   </TableCell>
                 </TableRow>

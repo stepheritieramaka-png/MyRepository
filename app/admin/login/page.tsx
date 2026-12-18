@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useState, Suspense } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { GraduationCap, Lock, Mail, Eye, EyeOff, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,10 +10,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
 
-export default function AdminLoginPage() {
+function AdminLoginForm() {
   const router = useRouter()
-  const [email, setEmail] = useState("steph@gmail.com")
-  const [password, setPassword] = useState("Steph")
+  const searchParams = useSearchParams()
+  const redirect = searchParams.get("redirect") || "/admin"
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
@@ -23,16 +25,30 @@ export default function AdminLoginPage() {
     setError("")
     setLoading(true)
 
-    // Simulation d'authentification
-    setTimeout(() => {
-      // Accepte steph@gmail.com / Steph
-      if (email === "steph@gmail.com" && password === "Steph") {
-        router.push("/admin")
-      } else {
-        setError("Identifiants invalides. Veuillez reessayer.")
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      })
+      const data = await res.json()
+
+      if (!res.ok) {
+        setError(data.error || "Identifiants invalides. Veuillez réessayer.")
+        setLoading(false)
+        return
       }
+
+      if (data.user?.role === "OPERATEUR_SAISIE") {
+        router.push("/saisie")
+      } else {
+        router.push(redirect.startsWith("/admin") ? redirect : "/admin")
+      }
+      router.refresh()
+    } catch {
+      setError("Erreur de connexion au serveur. Réessayez.")
       setLoading(false)
-    }, 1000)
+    }
   }
 
   return (
@@ -65,7 +81,7 @@ export default function AdminLoginPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="admin@education.mg"
+                  placeholder="admin@examnation.org"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-9 bg-background"
@@ -124,5 +140,13 @@ export default function AdminLoginPage() {
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+export default function AdminLoginPage() {
+  return (
+    <Suspense>
+      <AdminLoginForm />
+    </Suspense>
   )
 }

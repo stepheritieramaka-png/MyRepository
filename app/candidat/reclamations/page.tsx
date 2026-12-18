@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { Plus, Search, Filter, AlertTriangle, FileText } from "lucide-react"
+import { useState, useEffect, useMemo } from "react"
+import { Plus, Search, AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -12,47 +12,92 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 
+const STATUS_LABELS: Record<string, string> = {
+  EN_ATTENTE: "Envoyé",
+  EN_COURS: "En cours",
+  RESOLUE: "Traité",
+  REJETEE: "Rejeté",
+}
+
+const TYPE_LABELS: Record<string, string> = {
+  NOTE: "Note",
+  DECISION: "Décision",
+  DIPLOME: "Diplôme",
+  AUTRE: "Autre",
+}
+
+const fmtDate = (d?: string | null) => (d ? new Date(d).toLocaleDateString("fr-FR") : "-")
+
 export default function CandidatReclamationsPage() {
+  const [reclamations, setReclamations] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [filterStatus, setFilterStatus] = useState("all")
   const [addReclamationOpen, setAddReclamationOpen] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState("")
   const [formData, setFormData] = useState({
-    examen: "",
-    session: "",
     type: "",
+    motif: "",
     description: "",
   })
 
-  const mockReclamations = [
-    {
-      id: 1,
-      examen: "BAC",
-      session: "2025",
-      type: "Note",
-      statut: "Traité",
-      dateDemande: "18/07/2025",
-      reponse: "Votre réclamation a été traitée. La note a été corrigée.",
-    },
-  ]
+  const load = () => {
+    fetch("/api/reclamations")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => Array.isArray(data) && setReclamations(data))
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }
 
-  const filteredReclamations = mockReclamations.filter((reclamation) => {
-    const matchSearch =
-      !search ||
-      reclamation.examen.toLowerCase().includes(search.toLowerCase()) ||
-      reclamation.type.toLowerCase().includes(search.toLowerCase())
-    const matchStatus = filterStatus === "all" || reclamation.statut === filterStatus
-    return matchSearch && matchStatus
-  })
+  useEffect(() => {
+    load()
+  }, [])
 
-  const handleSubmit = () => {
-    alert("Réclamation envoyée avec succès !")
-    setAddReclamationOpen(false)
-    setFormData({
-      examen: "",
-      session: "",
-      type: "",
-      description: "",
-    })
+  const filteredReclamations = useMemo(
+    () =>
+      reclamations.filter((r) => {
+        const matchSearch =
+          !search ||
+          (TYPE_LABELS[r.type] || r.type || "").toLowerCase().includes(search.toLowerCase()) ||
+          (r.motif || "").toLowerCase().includes(search.toLowerCase())
+        const statusFr = STATUS_LABELS[r.statut] || r.statut
+        const matchStatus = filterStatus === "all" || statusFr === filterStatus || r.statut === filterStatus
+        return matchSearch && matchStatus
+      }),
+    [reclamations, search, filterStatus]
+  )
+
+  const handleSubmit = async () => {
+    if (!formData.type || !formData.motif.trim() || !formData.description.trim()) {
+      setSubmitError("Veuillez remplir tous les champs.")
+      return
+    }
+    setSubmitting(true)
+    setSubmitError("")
+    try {
+      const res = await fetch("/api/reclamations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: formData.type,
+          motif: formData.motif,
+          description: formData.description,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setSubmitError(data.error || "Erreur lors de l'envoi")
+      } else {
+        setAddReclamationOpen(false)
+        setFormData({ type: "", motif: "", description: "" })
+        load()
+      }
+    } catch {
+      setSubmitError("Erreur réseau")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -74,47 +119,27 @@ export default function CandidatReclamationsPage() {
               <DialogTitle>Signaler une Erreur</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="flex flex-col gap-2">
-                  <Label>Examen</Label>
-                  <Select value={formData.examen} onValueChange={(v) => setFormData({ ...formData, examen: v })}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sélectionnez" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BAC">BAC</SelectItem>
-                      <SelectItem value="BEPC">BEPC</SelectItem>
-                      <SelectItem value="CEPE">CEPE</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex flex-col gap-2">
-                  <Label>Session</Label>
-                  <Select value={formData.session} onValueChange={(v) => setFormData({ ...formData, session: v })}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Sélectionnez" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="2025">2025</SelectItem>
-                      <SelectItem value="2024">2024</SelectItem>
-                      <SelectItem value="2023">2023</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
               <div className="flex flex-col gap-2">
-                <Label>Type d'erreur</Label>
+                <Label>Type de réclamation</Label>
                 <Select value={formData.type} onValueChange={(v) => setFormData({ ...formData, type: v })}>
                   <SelectTrigger>
                     <SelectValue placeholder="Sélectionnez" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Note">Note</SelectItem>
-                    <SelectItem value="Décision">Décision</SelectItem>
-                    <SelectItem value="Coefficient">Coefficient</SelectItem>
-                    <SelectItem value="Autre">Autre</SelectItem>
+                    <SelectItem value="NOTE">Note</SelectItem>
+                    <SelectItem value="DECISION">Décision</SelectItem>
+                    <SelectItem value="DIPLOME">Diplôme</SelectItem>
+                    <SelectItem value="AUTRE">Autre</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label>Motif</Label>
+                <Input
+                  placeholder="Ex: Erreur de calcul de moyenne"
+                  value={formData.motif}
+                  onChange={(e) => setFormData({ ...formData, motif: e.target.value })}
+                />
               </div>
               <div className="flex flex-col gap-2">
                 <Label>Description</Label>
@@ -124,12 +149,15 @@ export default function CandidatReclamationsPage() {
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 />
               </div>
+              {submitError && (
+                <p className="text-sm text-destructive">{submitError}</p>
+              )}
               <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setAddReclamationOpen(false)}>
                   Annuler
                 </Button>
-                <Button onClick={handleSubmit}>
-                  Envoyer la réclamation
+                <Button onClick={handleSubmit} disabled={submitting}>
+                  {submitting ? "Envoi..." : "Envoyer la réclamation"}
                 </Button>
               </div>
             </div>
@@ -145,7 +173,7 @@ export default function CandidatReclamationsPage() {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Examen, type..."
+                placeholder="Type, motif..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-9 bg-background"
@@ -167,10 +195,6 @@ export default function CandidatReclamationsPage() {
               </SelectContent>
             </Select>
           </div>
-          <Button variant="outline">
-            <FileText className="mr-2 h-4 w-4" />
-            Exporter
-          </Button>
         </CardContent>
       </Card>
 
@@ -183,9 +207,8 @@ export default function CandidatReclamationsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Examen</TableHead>
-                <TableHead>Session</TableHead>
                 <TableHead>Type</TableHead>
+                <TableHead>Motif</TableHead>
                 <TableHead>Statut</TableHead>
                 <TableHead>Date Demande</TableHead>
                 <TableHead>Réponse</TableHead>
@@ -193,30 +216,29 @@ export default function CandidatReclamationsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredReclamations.map((reclamation) => (
-                <TableRow key={reclamation.id}>
-                  <TableCell className="font-medium">{reclamation.examen}</TableCell>
-                  <TableCell>{reclamation.session}</TableCell>
-                  <TableCell>{reclamation.type}</TableCell>
+              {filteredReclamations.map((r) => (
+                <TableRow key={r.id}>
+                  <TableCell className="font-medium">{TYPE_LABELS[r.type] || r.type}</TableCell>
+                  <TableCell className="max-w-[200px] truncate">{r.motif}</TableCell>
                   <TableCell>
-                    <Badge className={reclamation.statut === "Traité" ? "bg-secondary text-secondary-foreground" : "bg-muted"}>
-                      {reclamation.statut}
+                    <Badge className={r.statut === "RESOLUE" ? "bg-secondary text-secondary-foreground" : "bg-muted"}>
+                      {STATUS_LABELS[r.statut] || r.statut}
                     </Badge>
                   </TableCell>
-                  <TableCell>{reclamation.dateDemande}</TableCell>
+                  <TableCell>{fmtDate(r.date)}</TableCell>
                   <TableCell className="max-w-xs truncate">
-                    {reclamation.reponse || "-"}
+                    {r.reponse || "-"}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" disabled>
                       <AlertTriangle className="h-4 w-4" />
                     </Button>
                   </TableCell>
                 </TableRow>
               ))}
-              {filteredReclamations.length === 0 && (
+              {!loading && filteredReclamations.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="px-6 py-10 text-center text-muted-foreground">
+                  <TableCell colSpan={6} className="px-6 py-10 text-center text-muted-foreground">
                     Aucune réclamation trouvée.
                   </TableCell>
                 </TableRow>

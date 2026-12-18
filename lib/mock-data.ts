@@ -1,4 +1,4 @@
-export type ExamType = "CEPE" | "BEPC" | "BAC" | "Concours"
+export type ExamType = "CEPE" | "BEPC" | "BAC" | "CAP" | "Concours"
 
 export type Decision = "Admis" | "Ajourné"
 

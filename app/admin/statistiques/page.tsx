@@ -1,8 +1,7 @@
 "use client"
 
-import { useMemo } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { getExamStats } from "@/lib/mock-data"
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, LineChart, Line,
@@ -10,23 +9,61 @@ import {
 
 const COLORS = ["hsl(215, 70%, 38%)", "hsl(145, 55%, 38%)", "hsl(38, 90%, 52%)", "hsl(0, 72%, 51%)"]
 
-export default function AdminStatistiquesPage() {
-  const bacStats = useMemo(() => getExamStats("BAC", 2025), [])
-  const bepcStats = useMemo(() => getExamStats("BEPC", 2025), [])
-  const cepeStats = useMemo(() => getExamStats("CEPE", 2025), [])
+interface ExamStat {
+  examType: string
+  totalCandidats: number
+  totalAdmis: number
+  tauxReussite: number
+  mentionTresBien: number
+  mentionBien: number
+  mentionAssezBien: number
+  mentionPassable: number
+  regionales: { region: string; tauxReussite: number }[]
+  evolutionAnnuelle: { year: number; taux: number }[]
+}
 
-  const comparison = [
-    { name: "BAC", taux: bacStats.tauxReussite, candidats: bacStats.totalCandidats, admis: bacStats.totalAdmis },
-    { name: "BEPC", taux: bepcStats.tauxReussite, candidats: bepcStats.totalCandidats, admis: bepcStats.totalAdmis },
-    { name: "CEPE", taux: cepeStats.tauxReussite, candidats: cepeStats.totalCandidats, admis: cepeStats.totalAdmis },
-  ]
+export default function AdminStatistiquesPage() {
+  const [exams, setExams] = useState<ExamStat[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetch("/api/stats?year=2025")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.exams) setExams(data.exams)
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
+
+  const bac = exams.find((e) => e.examType === "BAC")
+  const bepc = exams.find((e) => e.examType === "BEPC")
+  const cepe = exams.find((e) => e.examType === "CEPE")
+
+  const comparison = exams.map((e) => ({
+    name: e.examType,
+    taux: e.tauxReussite,
+    candidats: e.totalCandidats,
+    admis: e.totalAdmis,
+  }))
+
+  const sum = (key: keyof Pick<ExamStat, "mentionTresBien" | "mentionBien" | "mentionAssezBien" | "mentionPassable">) =>
+    exams.reduce((s, e) => s + (e[key] || 0), 0)
 
   const mentionAllExams = [
-    { name: "Tres Bien", value: bacStats.mentionTresBien + bepcStats.mentionTresBien + cepeStats.mentionTresBien },
-    { name: "Bien", value: bacStats.mentionBien + bepcStats.mentionBien + cepeStats.mentionBien },
-    { name: "Assez Bien", value: bacStats.mentionAssezBien + bepcStats.mentionAssezBien + cepeStats.mentionAssezBien },
-    { name: "Passable", value: bacStats.mentionPassable + bepcStats.mentionPassable + cepeStats.mentionPassable },
+    { name: "Tres Bien", value: sum("mentionTresBien") },
+    { name: "Bien", value: sum("mentionBien") },
+    { name: "Assez Bien", value: sum("mentionAssezBien") },
+    { name: "Passable", value: sum("mentionPassable") },
   ]
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-32">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    )
+  }
 
   return (
     <div className="px-6 py-8 lg:px-10">
@@ -89,11 +126,11 @@ export default function AdminStatistiquesPage() {
       {/* Evolution */}
       <Card className="mb-6 border-border bg-card">
         <CardHeader className="border-b border-border px-6 py-4">
-          <CardTitle className="text-base">Evolution du Taux de Reussite - BAC (5 dernieres annees)</CardTitle>
+          <CardTitle className="text-base">Evolution du Taux de Reussite - BAC</CardTitle>
         </CardHeader>
         <CardContent className="p-6">
           <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={bacStats.evolutionAnnuelle}>
+            <LineChart data={bac?.evolutionAnnuelle || []}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(214, 18%, 88%)" />
               <XAxis dataKey="year" fontSize={12} tick={{ fill: "hsl(215, 12%, 50%)" }} />
               <YAxis fontSize={12} tick={{ fill: "hsl(215, 12%, 50%)" }} unit="%" />
@@ -114,7 +151,7 @@ export default function AdminStatistiquesPage() {
         </CardHeader>
         <CardContent className="p-6">
           <ResponsiveContainer width="100%" height={400}>
-            <BarChart data={bacStats.regionales} layout="vertical">
+            <BarChart data={bac?.regionales || []} layout="vertical">
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(214, 18%, 88%)" />
               <XAxis type="number" fontSize={12} tick={{ fill: "hsl(215, 12%, 50%)" }} unit="%" />
               <YAxis dataKey="region" type="category" fontSize={11} width={130} tick={{ fill: "hsl(215, 12%, 50%)" }} />

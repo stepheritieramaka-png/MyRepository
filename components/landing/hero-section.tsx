@@ -58,11 +58,11 @@ export function HeroSection() {
       {/* Content */}
       <div className="relative z-10 flex h-full flex-col items-center justify-center px-4 lg:px-8 pt-16">
         <div className="mx-auto max-w-4xl text-center">
-          {/* Drapeau RCA */}
+          {/* Logo */}
           <div className="mb-8">
             <img
-              src="/drapeau-rca-full.png"
-              alt="Drapeau de la RCA"
+              src="/logo.png"
+              alt="ExamNation"
               className="h-20 w-auto mx-auto lg:h-24"
             />
           </div>

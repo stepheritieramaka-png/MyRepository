@@ -48,7 +48,7 @@ export default function SaisieMotDePasseOubliePage() {
                   <Input
                     id="email"
                     type="email"
-                    placeholder="saisie@education.mg"
+                    placeholder="saisie@examnation.org"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="pl-9 bg-background"

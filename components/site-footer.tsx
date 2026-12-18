@@ -43,10 +43,10 @@ export function SiteFooter() {
           <div>
             <h4 className="mb-3 text-sm font-semibold uppercase tracking-wider opacity-60">Contact</h4>
             <div className="flex flex-col gap-2 text-sm opacity-70">
-              <p>Ministere de l{"'"}Education Nationale</p>
-              <p>Anosy, Antananarivo 101</p>
-              <p>contact@examnation.mg</p>
-              <p>+261 20 22 XXX XX</p>
+              <p>Direction des Examens Nationaux</p>
+              <p>Siège national</p>
+              <p>contact@examnation.org</p>
+              <p>+XX XX XXX XX XX</p>
             </div>
           </div>
         </div>

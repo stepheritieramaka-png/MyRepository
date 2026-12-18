@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { GraduationCap, Lock, Mail, Eye, EyeOff, AlertCircle } from "lucide-react"
+import { useState, Suspense } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
+import { GraduationCap, Hash, KeyRound, Eye, EyeOff, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -10,11 +10,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
 
-export default function CandidatLoginPage() {
+function CandidatLoginForm() {
   const router = useRouter()
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const [showPassword, setShowPassword] = useState(false)
+  const searchParams = useSearchParams()
+  const redirect = searchParams.get("redirect") || "/candidat"
+  const [matricule, setMatricule] = useState("")
+  const [codeVerification, setCodeVerification] = useState("")
+  const [showCode, setShowCode] = useState(false)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
 
@@ -23,16 +25,26 @@ export default function CandidatLoginPage() {
     setError("")
     setLoading(true)
 
-    // Simulation d'authentification
-    setTimeout(() => {
-      // Accepte tout email valide et mot de passe >= 6 caractères
-      if (email && password.length >= 6) {
-        router.push("/candidat")
-      } else {
-        setError("Identifiants invalides. Veuillez reessayer.")
+    try {
+      const res = await fetch("/api/auth/candidat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ matricule, codeVerification }),
+      })
+      const data = await res.json()
+
+      if (!res.ok) {
+        setError(data.error || "Identifiants invalides. Veuillez réessayer.")
+        setLoading(false)
+        return
       }
+
+      router.push(redirect.startsWith("/candidat") ? redirect : "/candidat")
+      router.refresh()
+    } catch {
+      setError("Erreur de connexion au serveur. Réessayez.")
       setLoading(false)
-    }, 1000)
+    }
   }
 
   return (
@@ -46,7 +58,7 @@ export default function CandidatLoginPage() {
           />
           <CardTitle className="text-2xl font-bold">Espace Candidat</CardTitle>
           <CardDescription>
-            Connectez-vous pour accéder à vos résultats et services personnalisés
+            Connectez-vous avec votre matricule et votre code de vérification pour accéder à vos résultats
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -59,50 +71,44 @@ export default function CandidatLoginPage() {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="matricule">Numéro de matricule</Label>
               <div className="relative">
-                <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Hash className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  id="email"
-                  type="email"
-                  placeholder="votre@email.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="pl-9 bg-background"
+                  id="matricule"
+                  placeholder="Ex: BAC2025000001"
+                  value={matricule}
+                  onChange={(e) => setMatricule(e.target.value.toUpperCase())}
+                  className="pl-9 bg-background font-mono"
+                  required
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="password">Mot de passe</Label>
+              <Label htmlFor="code">Code de vérification</Label>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="•••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="pl-9 bg-background"
+                  id="code"
+                  type={showCode ? "text" : "password"}
+                  placeholder="XXXX-XXXX-XXXX"
+                  value={codeVerification}
+                  onChange={(e) => setCodeVerification(e.target.value.toUpperCase())}
+                  className="pl-9 pr-9 bg-background font-mono"
+                  required
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword(!showPassword)}
+                  onClick={() => setShowCode(!showCode)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showCode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between text-sm">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" className="rounded border-gray-300" />
-                <span className="text-muted-foreground">Se souvenir de moi</span>
-              </label>
-              <Link href="/candidat/mot-de-passe-oublie" className="text-primary hover:underline">
-                Mot de passe oublié ?
-              </Link>
+              <p className="text-xs text-muted-foreground">
+                Le code de vérification figure sur votre relevé de résultats.
+              </p>
             </div>
 
             <Button type="submit" className="w-full" disabled={loading}>
@@ -110,11 +116,8 @@ export default function CandidatLoginPage() {
             </Button>
           </form>
 
-          <div className="mt-6 text-center text-sm">
-            <span className="text-muted-foreground">Pas encore inscrit ? </span>
-            <Link href="/candidat/inscription" className="text-primary hover:underline">
-              Créer un compte
-            </Link>
+          <div className="mt-6 rounded-lg border border-border bg-muted/50 p-3 text-center text-xs text-muted-foreground">
+            <strong>Démo :</strong> matricule BAC2025000001 + code de vérification affiché sur la page de résultats
           </div>
 
           <div className="mt-4 text-center text-xs text-muted-foreground">
@@ -125,5 +128,13 @@ export default function CandidatLoginPage() {
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+export default function CandidatLoginPage() {
+  return (
+    <Suspense>
+      <CandidatLoginForm />
+    </Suspense>
   )
 }

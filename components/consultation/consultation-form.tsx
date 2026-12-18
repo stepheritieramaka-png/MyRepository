@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent } from "@/components/ui/card"
 import { ResultCard } from "@/components/consultation/result-card"
-import { mockResults, type Result } from "@/lib/mock-data"
+import type { Result } from "@/lib/mock-data"
 
 export function ConsultationForm() {
   const [matricule, setMatricule] = useState("")
@@ -18,23 +18,29 @@ export function ConsultationForm() {
   const [searched, setSearched] = useState(false)
   const [loading, setLoading] = useState(false)
 
-  function handleSearch(e: React.FormEvent) {
+  async function handleSearch(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
     setSearched(false)
 
-    setTimeout(() => {
-      const found = mockResults.find((r) => {
-        const matchMatricule = r.matricule.toLowerCase() === matricule.trim().toLowerCase()
-        const matchExam = examType === "all" || r.examType === examType
-        const matchSession = r.session === parseInt(session)
-        return matchMatricule && matchExam && matchSession
-      })
+    try {
+      const params = new URLSearchParams({ matricule: matricule.trim() })
+      if (examType !== "all") params.set("type", examType)
+      params.set("year", session)
 
-      setResult(found || null)
-      setSearched(true)
-      setLoading(false)
-    }, 800)
+      const res = await fetch(`/api/results?${params.toString()}`)
+      if (res.ok) {
+        const data = await res.json()
+        setResult(data as Result)
+      } else {
+        setResult(null)
+      }
+    } catch {
+      setResult(null)
+    }
+
+    setSearched(true)
+    setLoading(false)
   }
 
   return (
@@ -71,6 +77,7 @@ export function ConsultationForm() {
                       <SelectItem value="CEPE">CEPE</SelectItem>
                       <SelectItem value="BEPC">BEPC</SelectItem>
                       <SelectItem value="BAC">BAC</SelectItem>
+                      <SelectItem value="CAP">CAP</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

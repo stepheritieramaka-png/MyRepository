@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { Plus, Edit, Trash2, Calendar, Users, CheckCircle, XCircle, Clock, Filter } from "lucide-react"
+import { useState, useEffect, useCallback } from "react"
+import { Plus, Edit, Trash2, Calendar, Users, CheckCircle, XCircle, Filter } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge"
 
 interface Session {
-  id: number
+  id: string
   name: string
   examType: string
   sessionType: string
@@ -24,58 +24,12 @@ interface Session {
   published: boolean
 }
 
-export default function AdminSessionsPage() {
-  const [sessions, setSessions] = useState<Session[]>([
-    {
-      id: 1,
-      name: "BAC 2025 - Session Normale",
-      examType: "BAC",
-      sessionType: "normale",
-      year: "2025",
-      startDate: "2025-06-15",
-      endDate: "2025-07-15",
-      status: "Active",
-      candidates: 12500,
-      published: false,
-    },
-    {
-      id: 2,
-      name: "BEPC 2025 - Session Normale",
-      examType: "BEPC",
-      sessionType: "normale",
-      year: "2025",
-      startDate: "2025-07-01",
-      endDate: "2025-07-31",
-      status: "Active",
-      candidates: 25000,
-      published: false,
-    },
-    {
-      id: 3,
-      name: "CEPE 2025 - Session Normale",
-      examType: "CEPE",
-      sessionType: "normale",
-      year: "2025",
-      startDate: "2025-06-01",
-      endDate: "2025-06-30",
-      status: "Close",
-      candidates: 45000,
-      published: true,
-    },
-    {
-      id: 4,
-      name: "BAC 2024 - Session Rattrapage",
-      examType: "BAC",
-      sessionType: "rattrapage",
-      year: "2024",
-      startDate: "2024-09-01",
-      endDate: "2024-09-30",
-      status: "Close",
-      candidates: 3500,
-      published: true,
-    },
-  ])
+const TYPE_TO_DB: Record<string, string> = { Concours: "CONCOURS" }
+const TYPE_FROM_DB: Record<string, string> = { CONCOURS: "Concours" }
 
+export default function AdminSessionsPage() {
+  const [sessions, setSessions] = useState<Session[]>([])
+  const [loading, setLoading] = useState(true)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingSession, setEditingSession] = useState<Session | null>(null)
   const [formData, setFormData] = useState({
@@ -87,29 +41,75 @@ export default function AdminSessionsPage() {
     status: "Active" as "Active" | "Inactive" | "Close",
   })
 
-  const handleCreate = () => {
-    const newSession: Session = {
-      id: Math.max(...sessions.map(s => s.id)) + 1,
-      name: `${formData.examType} ${formData.year} - Session ${formData.sessionType === "normale" ? "Normale" : "Rattrapage"}`,
-      examType: formData.examType,
-      sessionType: formData.sessionType,
-      year: formData.year,
-      startDate: formData.startDate,
-      endDate: formData.endDate,
-      status: formData.status,
-      candidates: 0,
-      published: false,
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [examsRes, statsRes] = await Promise.all([
+        fetch("/api/exams"),
+        fetch("/api/stats?year=2025"),
+      ])
+      const exams = examsRes.ok ? await examsRes.json() : []
+      const stats = statsRes.ok ? await statsRes.json() : null
+
+      const countByType: Record<string, number> = {}
+      for (const e of stats?.exams || []) {
+        countByType[e.examTypeDb || e.examType] = e.totalCandidats
+      }
+
+      setSessions(
+        (Array.isArray(exams) ? exams : []).map((e: any) => ({
+          id: e.id,
+          name: e.nom || `${TYPE_FROM_DB[e.type] || e.type} ${e.year}`,
+          examType: TYPE_FROM_DB[e.type] || e.type,
+          sessionType: e.session === "RATTRAPAGE" ? "rattrapage" : "normale",
+          year: String(e.year),
+          startDate: e.dateDebut ? e.dateDebut.slice(0, 10) : "",
+          endDate: e.dateFin ? e.dateFin.slice(0, 10) : "",
+          status: e.published ? "Close" : "Active",
+          candidates: countByType[e.type] || 0,
+          published: !!e.published,
+        }))
+      )
+    } catch {
+      setSessions([])
+    } finally {
+      setLoading(false)
     }
-    setSessions([...sessions, newSession])
-    setIsDialogOpen(false)
-    resetForm()
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const examPayload = () => ({
+    nom: `${formData.examType} ${formData.year} - Session ${formData.sessionType === "normale" ? "Normale" : "Rattrapage"}`,
+    type: TYPE_TO_DB[formData.examType] || formData.examType,
+    session: formData.sessionType === "normale" ? "NORMALE" : "RATTRAPAGE",
+    year: parseInt(formData.year),
+    dateDebut: formData.startDate,
+    dateFin: formData.endDate,
+    published: formData.status === "Close",
+  })
+
+  const handleCreate = async () => {
+    const res = await fetch("/api/exams", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(examPayload()),
+    })
+    if (res.ok) {
+      setIsDialogOpen(false)
+      resetForm()
+      load()
+    } else {
+      const d = await res.json().catch(() => ({}))
+      alert(d.error || "Erreur lors de la création")
+    }
   }
 
   const handleEdit = (session: Session) => {
     setEditingSession(session)
     setFormData({
       examType: session.examType,
-      sessionType: session.sessionType,
+      sessionType: session.sessionType as "normale" | "rattrapage",
       year: session.year,
       startDate: session.startDate,
       endDate: session.endDate,
@@ -118,40 +118,38 @@ export default function AdminSessionsPage() {
     setIsDialogOpen(true)
   }
 
-  const handleUpdate = () => {
-    if (editingSession) {
-      setSessions(sessions.map(s => 
-        s.id === editingSession.id 
-          ? { 
-              ...s, 
-              examType: formData.examType,
-              sessionType: formData.sessionType,
-              year: formData.year,
-              startDate: formData.startDate,
-              endDate: formData.endDate,
-              status: formData.status,
-              name: `${formData.examType} ${formData.year} - Session ${formData.sessionType === "normale" ? "Normale" : "Rattrapage"}`,
-            }
-          : s
-      ))
+  const handleUpdate = async () => {
+    if (!editingSession) return
+    const res = await fetch(`/api/exams/${editingSession.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(examPayload()),
+    })
+    if (res.ok) {
       setEditingSession(null)
       setIsDialogOpen(false)
       resetForm()
+      load()
+    } else {
+      const d = await res.json().catch(() => ({}))
+      alert(d.error || "Erreur lors de la modification")
     }
   }
 
-  const handleDelete = (id: number) => {
-    if (confirm("Êtes-vous sûr de vouloir supprimer cette session ?")) {
-      setSessions(sessions.filter(s => s.id !== id))
-    }
+  const handleDelete = async (id: string) => {
+    if (!confirm("Êtes-vous sûr de vouloir supprimer cette session ? Tous les résultats associés seront supprimés.")) return
+    const res = await fetch(`/api/exams/${id}`, { method: "DELETE" })
+    if (res.ok) load()
+    else alert("Erreur lors de la suppression")
   }
 
-  const handleToggleStatus = (id: number) => {
-    setSessions(sessions.map(s => 
-      s.id === id 
-        ? { ...s, status: s.status === "Active" ? "Inactive" : "Active" }
-        : s
-    ))
+  const handleToggleStatus = async (session: Session) => {
+    await fetch(`/api/exams/${session.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ published: !session.published }),
+    })
+    load()
   }
 
   const resetForm = () => {
@@ -179,7 +177,7 @@ export default function AdminSessionsPage() {
   }
 
   const getPublishedBadge = (published: boolean) => {
-    return published 
+    return published
       ? <Badge className="bg-blue-500 hover:bg-blue-600">Publié</Badge>
       : <Badge variant="outline">Non publié</Badge>
   }
@@ -213,8 +211,8 @@ export default function AdminSessionsPage() {
             <div className="grid gap-4 py-4">
               <div className="grid gap-2">
                 <Label htmlFor="examType">Type d'examen</Label>
-                <Select 
-                  value={formData.examType} 
+                <Select
+                  value={formData.examType}
                   onValueChange={(value) => setFormData({ ...formData, examType: value })}
                 >
                   <SelectTrigger id="examType">
@@ -231,8 +229,8 @@ export default function AdminSessionsPage() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="sessionType">Type de session</Label>
-                <Select 
-                  value={formData.sessionType} 
+                <Select
+                  value={formData.sessionType}
                   onValueChange={(value) => setFormData({ ...formData, sessionType: value as "normale" | "rattrapage" })}
                 >
                   <SelectTrigger id="sessionType">
@@ -246,8 +244,8 @@ export default function AdminSessionsPage() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="year">Année académique</Label>
-                <Select 
-                  value={formData.year} 
+                <Select
+                  value={formData.year}
                   onValueChange={(value) => setFormData({ ...formData, year: value })}
                 >
                   <SelectTrigger id="year">
@@ -262,7 +260,7 @@ export default function AdminSessionsPage() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="startDate">Date de début</Label>
-                <Input 
+                <Input
                   id="startDate"
                   type="date"
                   value={formData.startDate}
@@ -271,7 +269,7 @@ export default function AdminSessionsPage() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="endDate">Date de fin</Label>
-                <Input 
+                <Input
                   id="endDate"
                   type="date"
                   value={formData.endDate}
@@ -280,8 +278,8 @@ export default function AdminSessionsPage() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="status">Statut</Label>
-                <Select 
-                  value={formData.status} 
+                <Select
+                  value={formData.status}
                   onValueChange={(value) => setFormData({ ...formData, status: value as "Active" | "Inactive" | "Close" })}
                 >
                   <SelectTrigger id="status">
@@ -290,13 +288,13 @@ export default function AdminSessionsPage() {
                   <SelectContent>
                     <SelectItem value="Active">Active</SelectItem>
                     <SelectItem value="Inactive">Inactive</SelectItem>
-                    <SelectItem value="Close">Close</SelectItem>
+                    <SelectItem value="Close">Close (publié)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
             <DialogFooter>
-              <Button 
+              <Button
                 onClick={editingSession ? handleUpdate : handleCreate}
                 disabled={!formData.examType || !formData.startDate || !formData.endDate}
               >
@@ -367,6 +365,11 @@ export default function AdminSessionsPage() {
           </div>
         </CardHeader>
         <CardContent>
+          {loading ? (
+            <div className="flex justify-center py-10">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+            </div>
+          ) : (
           <Table>
             <TableHeader>
               <TableRow>
@@ -388,9 +391,9 @@ export default function AdminSessionsPage() {
                   <TableCell>{session.year}</TableCell>
                   <TableCell>
                     <div className="text-sm">
-                      <div>{new Date(session.startDate).toLocaleDateString('fr-FR')}</div>
+                      <div>{session.startDate ? new Date(session.startDate).toLocaleDateString('fr-FR') : "-"}</div>
                       <div className="text-muted-foreground">
-                        au {new Date(session.endDate).toLocaleDateString('fr-FR')}
+                        au {session.endDate ? new Date(session.endDate).toLocaleDateString('fr-FR') : "-"}
                       </div>
                     </div>
                   </TableCell>
@@ -410,10 +413,10 @@ export default function AdminSessionsPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => handleToggleStatus(session.id)}
-                        title={session.status === "Active" ? "Désactiver" : "Activer"}
+                        onClick={() => handleToggleStatus(session)}
+                        title={session.published ? "Dépublier" : "Publier"}
                       >
-                        {session.status === "Active" ? (
+                        {session.published ? (
                           <XCircle className="h-4 w-4 text-yellow-500" />
                         ) : (
                           <CheckCircle className="h-4 w-4 text-green-500" />
@@ -432,8 +435,16 @@ export default function AdminSessionsPage() {
                   </TableCell>
                 </TableRow>
               ))}
+              {sessions.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={8} className="py-8 text-center text-sm text-muted-foreground">
+                    Aucune session trouvée.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
+          )}
         </CardContent>
       </Card>
     </div>

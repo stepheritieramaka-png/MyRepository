@@ -1,19 +1,27 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import { Shield, AlertTriangle, CheckCircle, Lock, Eye, Clock, Activity } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 
-const auditLogs = [
-  { id: 1, action: "Connexion reussie", user: "Jean RAKOTOARISOA", ip: "196.192.xx.xx", date: "2025-10-14 08:32", severity: "info" as const },
-  { id: 2, action: "Publication resultats BAC 2025", user: "Jean RAKOTOARISOA", ip: "196.192.xx.xx", date: "2025-10-14 08:15", severity: "success" as const },
-  { id: 3, action: "Tentative connexion echouee (3x)", user: "inconnu@test.com", ip: "41.188.xx.xx", date: "2025-10-13 22:45", severity: "warning" as const },
-  { id: 4, action: "Export CSV des resultats BEPC", user: "Marie ANDRIANAIVO", ip: "196.192.xx.xx", date: "2025-10-13 16:20", severity: "info" as const },
-  { id: 5, action: "Modification role utilisateur", user: "Jean RAKOTOARISOA", ip: "196.192.xx.xx", date: "2025-10-13 14:05", severity: "warning" as const },
-  { id: 6, action: "Import notes CEPE - 8 200 lignes", user: "Hery RAZAFINDRABE", ip: "196.192.xx.xx", date: "2025-10-13 10:30", severity: "success" as const },
-  { id: 7, action: "Mise a jour politique de securite", user: "Systeme", ip: "-", date: "2025-10-12 02:00", severity: "info" as const },
-  { id: 8, action: "Sauvegarde automatique BDD", user: "Systeme", ip: "-", date: "2025-10-12 01:00", severity: "success" as const },
-]
+const ACTION_LABELS: Record<string, string> = {
+  LOGIN: "Connexion",
+  LOGOUT: "Déconnexion",
+  CREATE: "Création",
+  UPDATE: "Modification",
+  DELETE: "Suppression",
+  PUBLISH: "Publication",
+  IMPORT: "Import",
+  EXPORT: "Export",
+  VALIDATE: "Validation",
+}
+
+function severityFor(action: string): "info" | "success" | "warning" {
+  if (action === "PUBLISH" || action === "VALIDATE" || action === "IMPORT") return "success"
+  if (action === "DELETE" || action === "UPDATE") return "warning"
+  return "info"
+}
 
 function getSeverityIcon(severity: "info" | "success" | "warning") {
   switch (severity) {
@@ -24,6 +32,15 @@ function getSeverityIcon(severity: "info" | "success" | "warning") {
 }
 
 export default function AdminSecuritePage() {
+  const [auditLogs, setAuditLogs] = useState<any[]>([])
+
+  useEffect(() => {
+    fetch("/api/audit-logs?limit=50")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => Array.isArray(data) && setAuditLogs(data))
+      .catch(() => {})
+  }, [])
+
   return (
     <div className="px-6 py-8 lg:px-10">
       <div className="mb-8">
@@ -162,15 +179,26 @@ export default function AdminSecuritePage() {
                   <tr key={log.id} className="border-b border-border last:border-b-0 hover:bg-muted/20">
                     <td className="px-6 py-3">
                       <div className="flex items-center gap-2">
-                        {getSeverityIcon(log.severity)}
-                        <span className="font-medium text-foreground">{log.action}</span>
+                        {getSeverityIcon(severityFor(log.action))}
+                        <span className="font-medium text-foreground">
+                          {ACTION_LABELS[log.action] || log.action}{log.details ? ` — ${log.details}` : ""}
+                        </span>
                       </div>
                     </td>
-                    <td className="px-6 py-3 text-muted-foreground">{log.user}</td>
-                    <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{log.ip}</td>
-                    <td className="px-6 py-3 text-muted-foreground">{log.date}</td>
+                    <td className="px-6 py-3 text-muted-foreground">
+                      {log.user ? `${log.user.prenom} ${log.user.nom}` : "Système"}
+                    </td>
+                    <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{log.ipAddress || "-"}</td>
+                    <td className="px-6 py-3 text-muted-foreground">{new Date(log.createdAt).toLocaleString("fr-FR")}</td>
                   </tr>
                 ))}
+                {auditLogs.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="px-6 py-8 text-center text-sm text-muted-foreground">
+                      Aucun événement enregistré.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

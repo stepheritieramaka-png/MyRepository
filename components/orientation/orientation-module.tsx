@@ -78,29 +78,29 @@ const mockOrientationData: OrientationResult = {
   ],
   etablissements: [
     {
-      nom: "Universite d'Antananarivo - Ecole Polytechnique",
-      ville: "Antananarivo",
+      nom: "Universite Polytechnique Nationale",
+      ville: "Capitale",
       type: "Public",
       filieres: ["Informatique", "Genie Civil", "Electronique"],
       note: 4.5
     },
     {
       nom: "Institut Superieur de Technologie",
-      ville: "Antananarivo",
+      ville: "Capitale",
       type: "Public",
       filieres: ["Informatique", "Reseaux", "Maintenance"],
       note: 4.2
     },
     {
       nom: "ISCAM - Institut Superieur de la Communication",
-      ville: "Antananarivo",
+      ville: "Capitale",
       type: "Prive",
       filieres: ["Marketing", "Communication", "Gestion"],
       note: 4.3
     },
     {
-      nom: "Universite de Fianarantsoa",
-      ville: "Fianarantsoa",
+      nom: "Universite Regionale",
+      ville: "Region 2",
       type: "Public",
       filieres: ["Informatique", "Mathematiques", "Physique"],
       note: 4.0

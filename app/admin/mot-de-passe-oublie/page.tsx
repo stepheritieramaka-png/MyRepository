@@ -48,7 +48,7 @@ export default function AdminMotDePasseOubliePage() {
                   <Input
                     id="email"
                     type="email"
-                    placeholder="admin@education.mg"
+                    placeholder="admin@examnation.org"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="pl-9 bg-background"

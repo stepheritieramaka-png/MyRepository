@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -10,65 +10,12 @@ import {
 import { Label } from "@/components/ui/label"
 import { Trophy, Medal, Award, MapPin, GraduationCap, Star } from "lucide-react"
 
-// Donnees des majors par examen
-const majorsData = {
-  BAC: [
-    { rang: 1, nom: "NGUEMA", prenom: "Aristide", sexe: "M", moyenne: 18.75, mention: "Excellent", etablissement: "Lycee Barthelemy Boganda", region: "Bangui", serie: "Serie D" },
-    { rang: 2, nom: "KOLINGBA", prenom: "Marie-Claire", sexe: "F", moyenne: 18.25, mention: "Excellent", etablissement: "Lycee des Rapides", region: "Bangui", serie: "Serie C" },
-    { rang: 3, nom: "BOZIZE", prenom: "Jean-Pierre", sexe: "M", moyenne: 17.90, mention: "Tres Bien", etablissement: "Lycee Pie XII", region: "Bangui", serie: "Serie D" },
-    { rang: 4, nom: "TOUADERA", prenom: "Sophie", sexe: "F", moyenne: 17.50, mention: "Tres Bien", etablissement: "Lycee de Bimbo", region: "Ombella-M'Poko", serie: "Serie A" },
-    { rang: 5, nom: "PATASSE", prenom: "Emmanuel", sexe: "M", moyenne: 17.25, mention: "Tres Bien", etablissement: "Lycee Barthelemy Boganda", region: "Bangui", serie: "Serie D" },
-    { rang: 6, nom: "ZIGUELE", prenom: "Francoise", sexe: "F", moyenne: 17.00, mention: "Tres Bien", etablissement: "Lycee Moderne", region: "Ouaka", serie: "Serie C" },
-    { rang: 7, nom: "DJOTODIA", prenom: "Michel", sexe: "M", moyenne: 16.80, mention: "Tres Bien", etablissement: "Lycee de Bambari", region: "Ouaka", serie: "Serie D" },
-    { rang: 8, nom: "SAMBA", prenom: "Christine", sexe: "F", moyenne: 16.50, mention: "Bien", etablissement: "Lycee des Martyrs", region: "Bangui", serie: "Serie A" },
-    { rang: 9, nom: "BOGANDA", prenom: "Paul", sexe: "M", moyenne: 16.25, mention: "Bien", etablissement: "Lycee de Bouar", region: "Nana-Mambere", serie: "Serie D" },
-    { rang: 10, nom: "DACKO", prenom: "Aline", sexe: "F", moyenne: 16.00, mention: "Bien", etablissement: "Lycee Pie XII", region: "Bangui", serie: "Serie C" },
-  ],
-  BEPC: [
-    { rang: 1, nom: "MANDABA", prenom: "Eric", sexe: "M", moyenne: 19.20, mention: "Excellent", etablissement: "College Emile Gentil", region: "Bangui", serie: null },
-    { rang: 2, nom: "NGOUPANDE", prenom: "Alice", sexe: "F", moyenne: 18.80, mention: "Excellent", etablissement: "College Notre Dame", region: "Bangui", serie: null },
-    { rang: 3, nom: "KEMBE", prenom: "Samuel", sexe: "M", moyenne: 18.50, mention: "Excellent", etablissement: "College de Bimbo", region: "Ombella-M'Poko", serie: null },
-    { rang: 4, nom: "YALOKE", prenom: "Prisca", sexe: "F", moyenne: 18.25, mention: "Excellent", etablissement: "College Saint-Charles", region: "Bangui", serie: null },
-    { rang: 5, nom: "BANGUI", prenom: "Thierry", sexe: "M", moyenne: 17.90, mention: "Tres Bien", etablissement: "College Moderne", region: "Kemo", serie: null },
-    { rang: 6, nom: "BERBERATI", prenom: "Grace", sexe: "F", moyenne: 17.60, mention: "Tres Bien", etablissement: "College de Berberati", region: "Mambere-Kadei", serie: null },
-    { rang: 7, nom: "BAMBARI", prenom: "David", sexe: "M", moyenne: 17.40, mention: "Tres Bien", etablissement: "College de Bambari", region: "Ouaka", serie: null },
-    { rang: 8, nom: "OUBANGUI", prenom: "Sarah", sexe: "F", moyenne: 17.20, mention: "Tres Bien", etablissement: "College Mixte", region: "Bangui", serie: null },
-    { rang: 9, nom: "SIBUT", prenom: "Patrick", sexe: "M", moyenne: 17.00, mention: "Tres Bien", etablissement: "College de Sibut", region: "Kemo", serie: null },
-    { rang: 10, nom: "MBAIKI", prenom: "Esther", sexe: "F", moyenne: 16.80, mention: "Tres Bien", etablissement: "College de Mbaiki", region: "Lobaye", serie: null },
-  ],
-  CEPE: [
-    { rang: 1, nom: "LAKOUANGA", prenom: "Benjamin", sexe: "M", moyenne: 19.50, mention: "Excellent", etablissement: "Ecole Centre A", region: "Bangui", serie: null },
-    { rang: 2, nom: "PETEVO", prenom: "Harmonie", sexe: "F", moyenne: 19.25, mention: "Excellent", etablissement: "Ecole Notre Dame", region: "Bangui", serie: null },
-    { rang: 3, nom: "BOY-RABE", prenom: "Nathan", sexe: "M", moyenne: 19.00, mention: "Excellent", etablissement: "Ecole Moderne", region: "Bangui", serie: null },
-    { rang: 4, nom: "FATIMA", prenom: "Yasmine", sexe: "F", moyenne: 18.75, mention: "Excellent", etablissement: "Ecole Fatima", region: "Bangui", serie: null },
-    { rang: 5, nom: "GOBONGO", prenom: "Lucas", sexe: "M", moyenne: 18.50, mention: "Excellent", etablissement: "Ecole de Gobongo", region: "Bangui", serie: null },
-    { rang: 6, nom: "CITE", prenom: "Benediction", sexe: "F", moyenne: 18.25, mention: "Excellent", etablissement: "Ecole de la Cite", region: "Ombella-M'Poko", serie: null },
-    { rang: 7, nom: "BEGOUA", prenom: "Gabriel", sexe: "M", moyenne: 18.00, mention: "Tres Bien", etablissement: "Ecole de Begoua", region: "Ombella-M'Poko", serie: null },
-    { rang: 8, nom: "KASSAI", prenom: "Joie", sexe: "F", moyenne: 17.80, mention: "Tres Bien", etablissement: "Ecole du Kassai", region: "Bangui", serie: null },
-    { rang: 9, nom: "OUANGO", prenom: "Pierre", sexe: "M", moyenne: 17.60, mention: "Tres Bien", etablissement: "Ecole de Ouango", region: "Bangui", serie: null },
-    { rang: 10, nom: "SAPEKE", prenom: "Merveille", sexe: "F", moyenne: 17.40, mention: "Tres Bien", etablissement: "Ecole Sapeke", region: "Lobaye", serie: null },
-  ],
-  CAP: [
-    { rang: 1, nom: "KETE", prenom: "Fabrice", sexe: "M", moyenne: 18.00, mention: "Excellent", etablissement: "Lycee Technique", region: "Bangui", serie: "Mecanique" },
-    { rang: 2, nom: "PENDE", prenom: "Clarisse", sexe: "F", moyenne: 17.50, mention: "Tres Bien", etablissement: "Lycee Technique", region: "Bangui", serie: "Couture" },
-    { rang: 3, nom: "MBOMOU", prenom: "Christian", sexe: "M", moyenne: 17.25, mention: "Tres Bien", etablissement: "Centre de Formation", region: "Mbomou", serie: "Electricite" },
-    { rang: 4, nom: "OUHAM", prenom: "Jeanne", sexe: "F", moyenne: 17.00, mention: "Tres Bien", etablissement: "Lycee Technique", region: "Ouham", serie: "Secretariat" },
-    { rang: 5, nom: "VAKAGA", prenom: "Robert", sexe: "M", moyenne: 16.75, mention: "Tres Bien", etablissement: "Centre Professionnel", region: "Bangui", serie: "Menuiserie" },
-    { rang: 6, nom: "SANGHA", prenom: "Pelagie", sexe: "F", moyenne: 16.50, mention: "Bien", etablissement: "Lycee Professionnel", region: "Sangha-Mbaere", serie: "Comptabilite" },
-    { rang: 7, nom: "KOTTO", prenom: "Maurice", sexe: "M", moyenne: 16.25, mention: "Bien", etablissement: "Centre Technique", region: "Haute-Kotto", serie: "Maconnerie" },
-    { rang: 8, nom: "GRIBIZI", prenom: "Esperance", sexe: "F", moyenne: 16.00, mention: "Bien", etablissement: "Lycee Technique", region: "Nana-Gribizi", serie: "Couture" },
-    { rang: 9, nom: "LOBAYE", prenom: "Sylvain", sexe: "M", moyenne: 15.80, mention: "Bien", etablissement: "Centre de Mbaiki", region: "Lobaye", serie: "Mecanique" },
-    { rang: 10, nom: "KADEI", prenom: "Fidele", sexe: "F", moyenne: 15.60, mention: "Bien", etablissement: "Centre de Berberati", region: "Mambere-Kadei", serie: "Secretariat" },
-  ],
-}
-
 function getMentionColor(mention: string) {
-  switch (mention) {
-    case "Excellent": return "bg-amber-500 text-white"
-    case "Tres Bien": return "bg-primary text-primary-foreground"
-    case "Bien": return "bg-secondary text-secondary-foreground"
-    default: return "bg-muted text-muted-foreground"
-  }
+  const m = mention.toLowerCase()
+  if (m.includes("excellent") || m.includes("très bien")) return "bg-amber-500 text-white"
+  if (m.includes("bien")) return m.includes("assez") ? "bg-muted text-muted-foreground" : "bg-primary text-primary-foreground"
+  if (m.includes("passable")) return "bg-secondary text-secondary-foreground"
+  return "bg-muted text-muted-foreground"
 }
 
 function getRankIcon(rang: number) {
@@ -81,8 +28,24 @@ function getRankIcon(rang: number) {
 export function PalmaresModule() {
   const [session, setSession] = useState("2025")
   const [examen, setExamen] = useState("BAC")
+  const [majorsByExam, setMajorsByExam] = useState<Record<string, any[]>>({})
+  const [loading, setLoading] = useState(false)
 
-  const majors = majorsData[examen as keyof typeof majorsData] || []
+  useEffect(() => {
+    const cacheKey = `${examen}-${session}`
+    if (majorsByExam[cacheKey]) return
+    setLoading(true)
+    fetch(`/api/classement?type=${examen}&year=${session}&limit=10`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : []
+        setMajorsByExam((prev) => ({ ...prev, [cacheKey]: list }))
+      })
+      .catch(() => setMajorsByExam((prev) => ({ ...prev, [cacheKey]: [] })))
+      .finally(() => setLoading(false))
+  }, [examen, session])
+
+  const majors = majorsByExam[`${examen}-${session}`] || []
 
   return (
     <div className="space-y-8">
@@ -139,6 +102,18 @@ export function PalmaresModule() {
               </p>
             </div>
 
+            {loading ? (
+              <div className="flex justify-center py-16">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+              </div>
+            ) : majors.length === 0 ? (
+              <Card className="border-border">
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  Aucun résultat publié pour cet examen et cette session.
+                </CardContent>
+              </Card>
+            ) : (
+            <>
             {/* Top 3 mis en avant */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
               {majors.slice(0, 3).map((major, index) => (
@@ -230,6 +205,8 @@ export function PalmaresModule() {
                 </div>
               </CardContent>
             </Card>
+            </>
+            )}
           </TabsContent>
         ))}
       </Tabs>

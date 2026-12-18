@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useState, Suspense } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { FileSpreadsheet, Lock, Mail, Eye, EyeOff, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -10,8 +10,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import Link from "next/link"
 
-export default function SaisieLoginPage() {
+function SaisieLoginForm() {
   const router = useRouter()
+  const searchParams = useSearchParams()
+  const redirect = searchParams.get("redirect") || "/saisie"
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
@@ -23,15 +25,26 @@ export default function SaisieLoginPage() {
     setError("")
     setLoading(true)
 
-    // Simulation d'authentification
-    setTimeout(() => {
-      if (email && password.length >= 6) {
-        router.push("/saisie")
-      } else {
-        setError("Identifiants invalides. Veuillez reessayer.")
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      })
+      const data = await res.json()
+
+      if (!res.ok) {
+        setError(data.error || "Identifiants invalides. Veuillez réessayer.")
+        setLoading(false)
+        return
       }
+
+      router.push(redirect.startsWith("/saisie") ? redirect : "/saisie")
+      router.refresh()
+    } catch {
+      setError("Erreur de connexion au serveur. Réessayez.")
       setLoading(false)
-    }, 1000)
+    }
   }
 
   return (
@@ -64,7 +77,7 @@ export default function SaisieLoginPage() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="saisie@education.mg"
+                  placeholder="saisie@examnation.org"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-9 bg-background"
@@ -123,5 +136,13 @@ export default function SaisieLoginPage() {
         </CardContent>
       </Card>
     </div>
+  )
+}
+
+export default function SaisieLoginPage() {
+  return (
+    <Suspense>
+      <SaisieLoginForm />
+    </Suspense>
   )
 }

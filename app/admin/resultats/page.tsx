@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo, useRef } from "react"
+import { useState, useMemo, useRef, useEffect } from "react"
 import { Upload, Search, Download, Eye, Lock, CheckCircle, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,7 +8,31 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { mockResults, type ExamType } from "@/lib/mock-data"
+
+interface DbResult {
+  id: string
+  moyenne: number
+  decision: string
+  mention: string | null
+  rang: number | null
+  codeVerification: string
+  candidat: { matricule: string; nom: string; prenom: string }
+  exam: { id: string; type: string; year: number; nom: string }
+}
+
+const DECISION_LABELS: Record<string, string> = {
+  ADMIS: "Admis",
+  AJOURNE: "Second Tour",
+  NON_ADMIS: "Ajourné",
+}
+
+const MENTION_LABELS: Record<string, string> = {
+  TRES_BIEN: "Très Bien",
+  BIEN: "Bien",
+  ASSEZ_BIEN: "Assez Bien",
+  PASSABLE: "Passable",
+  INSUFFISANT: "Insuffisant",
+}
 
 export default function AdminResultatsPage() {
   const [examType, setExamType] = useState<string>("BAC")
@@ -21,18 +45,36 @@ export default function AdminResultatsPage() {
   const [importResults, setImportResults] = useState<any>(null)
   const [file, setFile] = useState<File | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [allResults, setAllResults] = useState<DbResult[]>([])
+  const [exams, setExams] = useState<any[]>([])
+
+  useEffect(() => {
+    fetch("/api/results?all=1")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => Array.isArray(data) && setAllResults(data))
+      .catch(() => {})
+    fetch("/api/exams")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => Array.isArray(data) && setExams(data))
+      .catch(() => {})
+  }, [])
+
+  const currentExam = useMemo(
+    () => exams.find((e) => e.type === examType && e.year === parseInt(session)),
+    [exams, examType, session]
+  )
 
   const filteredResults = useMemo(() => {
-    return mockResults
-      .filter((r) => r.examType === examType && r.session === parseInt(session))
+    return allResults
+      .filter((r) => r.exam.type === examType && r.exam.year === parseInt(session))
       .filter((r) =>
         !search ||
-        r.matricule.toLowerCase().includes(search.toLowerCase()) ||
-        r.nom.toLowerCase().includes(search.toLowerCase()) ||
-        r.prenom.toLowerCase().includes(search.toLowerCase())
+        r.candidat.matricule.toLowerCase().includes(search.toLowerCase()) ||
+        r.candidat.nom.toLowerCase().includes(search.toLowerCase()) ||
+        r.candidat.prenom.toLowerCase().includes(search.toLowerCase())
       )
       .slice(0, 25)
-  }, [examType, session, search])
+  }, [allResults, examType, session, search])
 
   async function handleImport() {
     if (!file) {
@@ -47,6 +89,12 @@ export default function AdminResultatsPage() {
 
     const formData = new FormData()
     formData.append('file', file)
+    if (currentExam?.id) formData.append('examId', currentExam.id)
+    else {
+      setImportError("Aucun examen trouvé pour ce type et cette session")
+      setImporting(false)
+      return
+    }
 
     try {
       const response = await fetch('/api/import-notes', {
@@ -223,23 +271,23 @@ export default function AdminResultatsPage() {
               <tbody>
                 {filteredResults.map((r, idx) => (
                   <tr key={r.id} className={`border-b border-border last:border-b-0 ${idx % 2 === 0 ? "" : "bg-muted/10"}`}>
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{r.matricule}</td>
-                    <td className="px-4 py-3 font-medium text-foreground">{r.nom}</td>
-                    <td className="px-4 py-3 text-foreground">{r.prenom}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{r.candidat.matricule}</td>
+                    <td className="px-4 py-3 font-medium text-foreground">{r.candidat.nom}</td>
+                    <td className="px-4 py-3 text-foreground">{r.candidat.prenom}</td>
                     <td className="px-4 py-3 text-center">
                       <span className={`font-semibold ${r.moyenne >= 10 ? "text-secondary" : "text-destructive"}`}>
                         {r.moyenne.toFixed(2)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <Badge variant="outline" className="text-xs">{r.mention}</Badge>
+                      <Badge variant="outline" className="text-xs">{MENTION_LABELS[r.mention || ""] || "-"}</Badge>
                     </td>
                     <td className="px-4 py-3 text-center">
-                      <Badge className={r.decision === "Admis" ? "bg-secondary text-secondary-foreground" : "bg-destructive text-destructive-foreground"}>
-                        {r.decision}
+                      <Badge className={r.decision === "ADMIS" ? "bg-secondary text-secondary-foreground" : "bg-destructive text-destructive-foreground"}>
+                        {DECISION_LABELS[r.decision] || r.decision}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-center text-muted-foreground">{r.rang}</td>
+                    <td className="px-4 py-3 text-center text-muted-foreground">{r.rang ?? "-"}</td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-1">
                         <Button variant="ghost" size="sm" className="h-8 w-8 p-0">

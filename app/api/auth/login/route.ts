@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { createSessionToken, setSessionCookie, type SessionPayload } from '@/lib/auth'
 import bcrypt from 'bcryptjs'
+
+const STAFF_ROLES = ['SUPER_ADMIN', 'ADMIN_REGIONAL', 'OPERATEUR_SAISIE', 'AUDITEUR']
 
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { email, password, role } = body
+    const { email, password } = body
 
     if (!email || !password) {
       return NextResponse.json(
@@ -14,14 +17,13 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Vérifier l'utilisateur
     const user = await prisma.user.findUnique({
-      where: { email },
+      where: { email: email.toLowerCase().trim() },
     })
 
     if (!user) {
       return NextResponse.json(
-        { error: 'Utilisateur non trouvé' },
+        { error: 'Identifiants invalides' },
         { status: 401 }
       )
     }
@@ -34,21 +36,25 @@ export async function POST(request: NextRequest) {
     }
 
     const isPasswordValid = await bcrypt.compare(password, user.password)
-
     if (!isPasswordValid) {
       return NextResponse.json(
-        { error: 'Mot de passe incorrect' },
+        { error: 'Identifiants invalides' },
         { status: 401 }
       )
     }
 
-    // Mettre à jour le dernier login
+    if (!STAFF_ROLES.includes(user.role)) {
+      return NextResponse.json(
+        { error: 'Ce compte n\'a pas accès à l\'espace staff' },
+        { status: 403 }
+      )
+    }
+
     await prisma.user.update({
       where: { id: user.id },
       data: { lastLogin: new Date() },
     })
 
-    // Créer un log d'audit
     await prisma.auditLog.create({
       data: {
         userId: user.id,
@@ -60,13 +66,21 @@ export async function POST(request: NextRequest) {
       },
     })
 
-    // Retourner les informations de l'utilisateur (sans le mot de passe)
-    const { password: _, ...userWithoutPassword } = user
+    const token = createSessionToken({
+      userId: user.id,
+      role: user.role as SessionPayload['role'],
+      nom: user.nom,
+      prenom: user.prenom,
+      email: user.email,
+    })
 
-    return NextResponse.json({
+    const { password: _, ...userWithoutPassword } = user
+    const response = NextResponse.json({
       user: userWithoutPassword,
       message: 'Connexion réussie',
     })
+    setSessionCookie(response, token)
+    return response
   } catch (error) {
     console.error('Erreur de connexion:', error)
     return NextResponse.json(

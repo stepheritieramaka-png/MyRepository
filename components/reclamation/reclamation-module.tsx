@@ -23,28 +23,22 @@ interface Reclamation {
   reponse?: string
 }
 
-const mockReclamations: Reclamation[] = [
-  {
-    id: "REC-2024-0045",
-    type: "Erreur de note",
-    sujet: "Note de Mathematiques incorrecte",
-    statut: "en_cours",
-    dateCreation: "15/06/2024",
-    dateMAJ: "18/06/2024",
-    description: "La note affichee en mathematiques (12/20) ne correspond pas a celle annoncee lors de la correction (15/20).",
-    reponse: "Votre reclamation est en cours de verification aupres du jury de correction."
-  },
-  {
-    id: "REC-2024-0032",
-    type: "Erreur d'identite",
-    sujet: "Erreur sur le prenom",
-    statut: "resolue",
-    dateCreation: "10/06/2024",
-    dateMAJ: "14/06/2024",
-    description: "Mon prenom est mal orthographie sur le releve de notes.",
-    reponse: "La correction a ete effectuee. Votre nouveau releve est disponible."
-  }
-]
+const TYPE_API_MAP: Record<string, string> = {
+  erreur_note: "NOTE",
+  erreur_identite: "AUTRE",
+  note_manquante: "NOTE",
+  erreur_moyenne: "NOTE",
+  erreur_mention: "DECISION",
+  probleme_diplome: "DIPLOME",
+  autre: "AUTRE",
+}
+
+const STATUT_UI_MAP: Record<string, Reclamation["statut"]> = {
+  EN_ATTENTE: "en_attente",
+  EN_COURS: "en_cours",
+  RESOLUE: "resolue",
+  REJETEE: "rejetee",
+}
 
 const statutConfig = {
   en_attente: { label: "En attente", color: "bg-warning text-warning-foreground", icon: Clock },
@@ -57,6 +51,7 @@ export function ReclamationModule() {
   const [activeTab, setActiveTab] = useState("nouvelle")
   const [formData, setFormData] = useState({
     matricule: "",
+    codeVerification: "",
     nom: "",
     prenom: "",
     email: "",
@@ -68,22 +63,74 @@ export function ReclamationModule() {
     description: ""
   })
   const [searchId, setSearchId] = useState("")
+  const [searchCode, setSearchCode] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [submitError, setSubmitError] = useState("")
+  const [trackingId, setTrackingId] = useState("")
   const [reclamations, setReclamations] = useState<Reclamation[]>([])
+  const [trackingSearched, setTrackingSearched] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setSubmitError("")
+    if (!formData.typeReclamation || !formData.sujet || !formData.description) {
+      setSubmitError("Veuillez remplir le type, le sujet et la description.")
+      return
+    }
     setIsSubmitting(true)
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    setIsSubmitting(false)
-    setSubmitted(true)
+    try {
+      const res = await fetch("/api/reclamations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: TYPE_API_MAP[formData.typeReclamation] || "AUTRE",
+          motif: formData.sujet,
+          description: `${formData.description}\n\n[${formData.examen} ${formData.session}] ${formData.email} ${formData.telephone}`.trim(),
+          matricule: formData.matricule,
+          codeVerification: formData.codeVerification,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setSubmitError(data.error || "Erreur lors de l'envoi")
+      } else {
+        setSubmitted(true)
+      }
+    } catch {
+      setSubmitError("Erreur réseau")
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const handleSearch = async () => {
-    if (!searchId) return
-    await new Promise(resolve => setTimeout(resolve, 800))
-    setReclamations(mockReclamations)
+    if (!searchId || !searchCode) return
+    try {
+      const res = await fetch(
+        `/api/reclamations?matricule=${encodeURIComponent(searchId)}&codeVerification=${encodeURIComponent(searchCode)}`
+      )
+      const data = await res.json()
+      if (!res.ok) {
+        setReclamations([])
+      } else {
+        setReclamations(
+          (Array.isArray(data) ? data : []).map((r: any) => ({
+            id: r.id.slice(0, 8).toUpperCase(),
+            type: r.type,
+            sujet: r.motif,
+            statut: STATUT_UI_MAP[r.statut] || "en_attente",
+            dateCreation: new Date(r.date).toLocaleDateString("fr-FR"),
+            dateMAJ: new Date(r.updatedAt).toLocaleDateString("fr-FR"),
+            description: r.description,
+            reponse: r.reponse || undefined,
+          }))
+        )
+      }
+    } catch {
+      setReclamations([])
+    }
+    setTrackingSearched(true)
   }
 
   return (
@@ -108,21 +155,17 @@ export function ReclamationModule() {
                 <div className="h-16 w-16 rounded-full bg-success/20 flex items-center justify-center mx-auto">
                   <CheckCircle2 className="h-8 w-8 text-success" />
                 </div>
-                <h3 className="text-xl font-bold">Reclamation soumise avec succes</h3>
+                <h3 className="text-xl font-bold">Réclamation soumise avec succès</h3>
                 <p className="text-muted-foreground">
-                  Votre reclamation a ete enregistree sous le numero :
-                </p>
-                <Badge className="text-lg py-2 px-4 bg-primary">REC-2024-0067</Badge>
-                <p className="text-sm text-muted-foreground">
-                  Conservez ce numero pour suivre l&apos;etat de votre reclamation.
-                  Vous recevrez egalement un email de confirmation.
+                  Votre réclamation a été enregistrée. Vous pouvez suivre son état dans l'onglet
+                  « Suivi de réclamation » avec votre matricule et votre code de vérification.
                 </p>
                 <div className="flex gap-4 justify-center pt-4">
                   <Button variant="outline" onClick={() => setSubmitted(false)}>
-                    Nouvelle reclamation
+                    Nouvelle réclamation
                   </Button>
-                  <Button onClick={() => { setActiveTab("suivi"); setSearchId("REC-2024-0067") }}>
-                    Suivre ma reclamation
+                  <Button onClick={() => { setActiveTab("suivi"); setSearchId(formData.matricule); setSearchCode(formData.codeVerification) }}>
+                    Suivre ma réclamation
                   </Button>
                 </div>
               </div>
@@ -148,13 +191,23 @@ export function ReclamationModule() {
                   </h4>
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="matricule">Numero matricule *</Label>
+                      <Label htmlFor="matricule">Numéro matricule *</Label>
                       <Input
                         id="matricule"
                         required
-                        placeholder="Ex: BAC2024-001234"
+                        placeholder="Ex: BAC2025000001"
                         value={formData.matricule}
                         onChange={(e) => setFormData({...formData, matricule: e.target.value})}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="codeVerification">Code de vérification *</Label>
+                      <Input
+                        id="codeVerification"
+                        required
+                        placeholder="XXXX-XXXX-XXXX"
+                        value={formData.codeVerification}
+                        onChange={(e) => setFormData({...formData, codeVerification: e.target.value.toUpperCase()})}
                       />
                     </div>
                     <div className="space-y-2">
@@ -192,7 +245,7 @@ export function ReclamationModule() {
                       <Label htmlFor="telephone">Telephone</Label>
                       <Input
                         id="telephone"
-                        placeholder="+261 34 00 000 00"
+                        placeholder="+XX XX XXX XX XX"
                         value={formData.telephone}
                         onChange={(e) => setFormData({...formData, telephone: e.target.value})}
                       />
@@ -315,10 +368,17 @@ export function ReclamationModule() {
                   <AlertCircle className="h-4 w-4" />
                   <AlertTitle>Important</AlertTitle>
                   <AlertDescription>
+                    Le matricule et le code de vérification figurent sur votre relevé de résultats.
                     Assurez-vous que toutes les informations sont correctes avant de soumettre.
-                    Vous recevrez un email de confirmation avec le numero de suivi.
                   </AlertDescription>
                 </Alert>
+
+                {submitError && (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>{submitError}</AlertDescription>
+                  </Alert>
+                )}
 
                 <Button 
                   type="submit" 
@@ -347,11 +407,17 @@ export function ReclamationModule() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex gap-4">
+              <div className="flex flex-col gap-3 sm:flex-row">
                 <Input
-                  placeholder="Numero de reclamation ou matricule"
+                  placeholder="Numéro de matricule"
                   value={searchId}
                   onChange={(e) => setSearchId(e.target.value)}
+                  className="flex-1"
+                />
+                <Input
+                  placeholder="Code de vérification"
+                  value={searchCode}
+                  onChange={(e) => setSearchCode(e.target.value.toUpperCase())}
                   className="flex-1"
                 />
                 <Button onClick={handleSearch} className="bg-primary hover:bg-primary/90">
@@ -360,6 +426,13 @@ export function ReclamationModule() {
               </div>
             </CardContent>
           </Card>
+
+          {trackingSearched && reclamations.length === 0 && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>Aucune réclamation trouvée pour ces identifiants.</AlertDescription>
+            </Alert>
+          )}
 
           {reclamations.length > 0 && (
             <div className="space-y-4">

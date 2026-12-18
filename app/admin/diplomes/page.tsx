@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { CheckCircle, Clock, Package, Truck, Search, FileText } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,9 +8,43 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
-import { mockDiplomaRequests, type DiplomaRequest } from "@/lib/mock-data"
 
-function getStatusBadge(status: DiplomaRequest["status"]) {
+interface DiplomeRow {
+  id: string
+  codeSuivi: string
+  matricule: string
+  nom: string
+  prenom: string
+  examType: string
+  session: number
+  status: "En attente" | "En traitement" | "Prêt" | "Livré" | "Annulée"
+  statusDb: string
+  dateRequest: string
+}
+
+const STATUS_TO_DB: Record<string, string> = {
+  "En attente": "EN_ATTENTE",
+  "En traitement": "EN_TRAITEMENT",
+  "Prêt": "PRET",
+  "Livré": "LIVRE",
+  "Annulée": "ANNULEE",
+}
+
+const STATUS_FROM_DB: Record<string, DiplomeRow["status"]> = {
+  EN_ATTENTE: "En attente",
+  EN_TRAITEMENT: "En traitement",
+  PRET: "Prêt",
+  LIVRE: "Livré",
+  ANNULEE: "Annulée",
+}
+
+const NEXT_STATUS: Record<string, string> = {
+  EN_ATTENTE: "EN_TRAITEMENT",
+  EN_TRAITEMENT: "PRET",
+  PRET: "LIVRE",
+}
+
+function getStatusBadge(status: DiplomeRow["status"]) {
   switch (status) {
     case "En attente":
       return <Badge variant="outline" className="border-amber-500 text-amber-600"><Clock className="mr-1 h-3 w-3" />{status}</Badge>
@@ -26,25 +60,68 @@ function getStatusBadge(status: DiplomaRequest["status"]) {
 }
 
 export default function AdminDiplomesPage() {
+  const [rows, setRows] = useState<DiplomeRow[]>([])
+  const [loading, setLoading] = useState(true)
   const [statusFilter, setStatusFilter] = useState("all")
   const [search, setSearch] = useState("")
 
-  const filtered = mockDiplomaRequests.filter((r) => {
-    const matchStatus = statusFilter === "all" || r.status === statusFilter
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch("/api/diplomes?all=1")
+      const data = res.ok ? await res.json() : []
+      setRows(
+        (Array.isArray(data) ? data : []).map((d: any) => ({
+          id: d.id,
+          codeSuivi: d.codeSuivi,
+          matricule: d.candidat?.matricule || "-",
+          nom: d.candidat?.nom || "",
+          prenom: d.candidat?.prenom || "",
+          examType: d.exam?.type || "-",
+          session: d.exam?.year || 0,
+          status: STATUS_FROM_DB[d.status] || "En attente",
+          statusDb: d.status,
+          dateRequest: d.dateDemande ? new Date(d.dateDemande).toLocaleDateString("fr-FR") : "-",
+        }))
+      )
+    } catch {
+      setRows([])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const advanceStatus = async (row: DiplomeRow) => {
+    const next = NEXT_STATUS[row.statusDb]
+    if (!next) return
+    const res = await fetch(`/api/diplomes/${row.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: next }),
+    })
+    if (res.ok) load()
+    else alert("Erreur lors de la mise à jour du statut")
+  }
+
+  const filtered = rows.filter((r) => {
+    const matchStatus = statusFilter === "all" || STATUS_TO_DB[r.status] === statusFilter || r.status === statusFilter
     const matchSearch =
       !search ||
       r.nom.toLowerCase().includes(search.toLowerCase()) ||
       r.prenom.toLowerCase().includes(search.toLowerCase()) ||
-      r.matricule.toLowerCase().includes(search.toLowerCase())
+      r.matricule.toLowerCase().includes(search.toLowerCase()) ||
+      r.codeSuivi.toLowerCase().includes(search.toLowerCase())
     return matchStatus && matchSearch
   })
 
   const counts = {
-    total: mockDiplomaRequests.length,
-    attente: mockDiplomaRequests.filter((r) => r.status === "En attente").length,
-    traitement: mockDiplomaRequests.filter((r) => r.status === "En traitement").length,
-    pret: mockDiplomaRequests.filter((r) => r.status === "Prêt").length,
-    livre: mockDiplomaRequests.filter((r) => r.status === "Livré").length,
+    total: rows.length,
+    attente: rows.filter((r) => r.statusDb === "EN_ATTENTE").length,
+    traitement: rows.filter((r) => r.statusDb === "EN_TRAITEMENT").length,
+    pret: rows.filter((r) => r.statusDb === "PRET").length,
+    livre: rows.filter((r) => r.statusDb === "LIVRE").length,
   }
 
   return (
@@ -99,10 +176,10 @@ export default function AdminDiplomesPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tous les statuts</SelectItem>
-                <SelectItem value="En attente">En attente</SelectItem>
-                <SelectItem value="En traitement">En traitement</SelectItem>
-                <SelectItem value="Prêt">Pret</SelectItem>
-                <SelectItem value="Livré">Livre</SelectItem>
+                <SelectItem value="EN_ATTENTE">En attente</SelectItem>
+                <SelectItem value="EN_TRAITEMENT">En traitement</SelectItem>
+                <SelectItem value="PRET">Pret</SelectItem>
+                <SelectItem value="LIVRE">Livre</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -134,7 +211,7 @@ export default function AdminDiplomesPage() {
             <table className="w-full text-sm" role="table">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
-                  <th scope="col" className="px-6 py-3 text-left font-semibold text-foreground">ID</th>
+                  <th scope="col" className="px-6 py-3 text-left font-semibold text-foreground">Code suivi</th>
                   <th scope="col" className="px-6 py-3 text-left font-semibold text-foreground">Candidat</th>
                   <th scope="col" className="px-6 py-3 text-left font-semibold text-foreground">Matricule</th>
                   <th scope="col" className="px-6 py-3 text-left font-semibold text-foreground">Examen</th>
@@ -146,24 +223,26 @@ export default function AdminDiplomesPage() {
               <tbody>
                 {filtered.map((req) => (
                   <tr key={req.id} className="border-b border-border last:border-b-0 hover:bg-muted/20">
-                    <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{req.id}</td>
+                    <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{req.codeSuivi}</td>
                     <td className="px-6 py-3 font-medium text-foreground">{req.prenom} {req.nom}</td>
                     <td className="px-6 py-3 font-mono text-xs text-muted-foreground">{req.matricule}</td>
                     <td className="px-6 py-3 text-muted-foreground">{req.examType} {req.session}</td>
                     <td className="px-6 py-3 text-muted-foreground">{req.dateRequest}</td>
                     <td className="px-6 py-3">{getStatusBadge(req.status)}</td>
                     <td className="px-6 py-3 text-right">
-                      <Button variant="ghost" size="sm">
-                        <FileText className="mr-1 h-3.5 w-3.5" />
-                        Traiter
-                      </Button>
+                      {NEXT_STATUS[req.statusDb] && (
+                        <Button variant="ghost" size="sm" onClick={() => advanceStatus(req)}>
+                          <FileText className="mr-1 h-3.5 w-3.5" />
+                          Traiter → {STATUS_FROM_DB[NEXT_STATUS[req.statusDb]]}
+                        </Button>
+                      )}
                     </td>
                   </tr>
                 ))}
                 {filtered.length === 0 && (
                   <tr>
                     <td colSpan={7} className="px-6 py-10 text-center text-muted-foreground">
-                      Aucune demande trouvee.
+                      {loading ? "Chargement..." : "Aucune demande trouvee."}
                     </td>
                   </tr>
                 )}

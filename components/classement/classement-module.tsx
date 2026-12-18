@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -12,7 +12,7 @@ interface Etablissement {
   rang: number
   rangPrecedent: number
   nom: string
-  ville: string
+  ville?: string
   region: string
   type: "Public" | "Prive"
   candidats: number
@@ -23,24 +23,42 @@ interface Etablissement {
   mentionAB: number
 }
 
-const mockClassement: Etablissement[] = [
-  { rang: 1, rangPrecedent: 2, nom: "Lycee Jean Joseph Rabearivelo", ville: "Antananarivo", region: "Analamanga", type: "Public", candidats: 450, admis: 425, tauxReussite: 94.4, mentionTB: 45, mentionB: 120, mentionAB: 150 },
-  { rang: 2, rangPrecedent: 1, nom: "College Sainte Famille", ville: "Antananarivo", region: "Analamanga", type: "Prive", candidats: 280, admis: 261, tauxReussite: 93.2, mentionTB: 38, mentionB: 85, mentionAB: 95 },
-  { rang: 3, rangPrecedent: 3, nom: "Lycee Andohalo", ville: "Antananarivo", region: "Analamanga", type: "Public", candidats: 520, admis: 478, tauxReussite: 91.9, mentionTB: 42, mentionB: 135, mentionAB: 180 },
-  { rang: 4, rangPrecedent: 6, nom: "College Saint Michel", ville: "Antsirabe", region: "Vakinankaratra", type: "Prive", candidats: 185, admis: 168, tauxReussite: 90.8, mentionTB: 22, mentionB: 55, mentionAB: 60 },
-  { rang: 5, rangPrecedent: 4, nom: "Lycee Gallieni", ville: "Antananarivo", region: "Analamanga", type: "Public", candidats: 380, admis: 342, tauxReussite: 90.0, mentionTB: 35, mentionB: 95, mentionAB: 120 },
-  { rang: 6, rangPrecedent: 5, nom: "College La Salle", ville: "Fianarantsoa", region: "Haute Matsiatra", type: "Prive", candidats: 220, admis: 196, tauxReussite: 89.1, mentionTB: 25, mentionB: 65, mentionAB: 70 },
-  { rang: 7, rangPrecedent: 8, nom: "Lycee Technique Commercial", ville: "Antananarivo", region: "Analamanga", type: "Public", candidats: 290, admis: 255, tauxReussite: 87.9, mentionTB: 18, mentionB: 72, mentionAB: 95 },
-  { rang: 8, rangPrecedent: 7, nom: "College Notre Dame", ville: "Toamasina", region: "Atsinanana", type: "Prive", candidats: 175, admis: 152, tauxReussite: 86.9, mentionTB: 15, mentionB: 48, mentionAB: 55 },
-  { rang: 9, rangPrecedent: 10, nom: "Lycee Philibert Tsiranana", ville: "Mahajanga", region: "Boeny", type: "Public", candidats: 340, admis: 292, tauxReussite: 85.9, mentionTB: 28, mentionB: 82, mentionAB: 105 },
-  { rang: 10, rangPrecedent: 9, nom: "College Saint Joseph", ville: "Antananarivo", region: "Analamanga", type: "Prive", candidats: 160, admis: 136, tauxReussite: 85.0, mentionTB: 12, mentionB: 42, mentionAB: 52 },
-]
-
 export function ClassementModule() {
   const [examen, setExamen] = useState("BAC")
-  const [session, setSession] = useState("2024")
+  const [session, setSession] = useState("2025")
   const [region, setRegion] = useState("all")
   const [type, setType] = useState("all")
+  const [data, setData] = useState<Etablissement[]>([])
+  const [loading, setLoading] = useState(true)
+  const [years, setYears] = useState<string[]>(["2025", "2024", "2023"])
+  const [regions, setRegions] = useState<string[]>([])
+
+  useEffect(() => {
+    fetch("/api/exams")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => {
+        if (Array.isArray(d) && d.length) {
+          const ys = [...new Set(d.map((e: any) => String(e.year)))].sort((a: string, b: string) => Number(b) - Number(a))
+          setYears(ys)
+          if (!ys.includes(session)) setSession(ys[0])
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    setLoading(true)
+    fetch(`/api/classement/etablissements?type=${examen}&year=${session}`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => {
+        if (Array.isArray(d)) {
+          setData(d)
+          setRegions([...new Set(d.map((e: any) => e.region).filter(Boolean))].sort())
+        }
+      })
+      .catch(() => setData([]))
+      .finally(() => setLoading(false))
+  }, [examen, session])
 
   const getRangIcon = (rang: number) => {
     if (rang === 1) return <Trophy className="h-5 w-5 text-yellow-500" />
@@ -62,7 +80,7 @@ export function ClassementModule() {
     return "="
   }
 
-  const filteredData = mockClassement.filter(e => {
+  const filteredData = data.filter(e => {
     if (region !== "all" && e.region !== region) return false
     if (type !== "all" && e.type !== type) return false
     return true
@@ -108,9 +126,9 @@ export function ClassementModule() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="2024">2024</SelectItem>
-                  <SelectItem value="2023">2023</SelectItem>
-                  <SelectItem value="2022">2022</SelectItem>
+                  {years.map((y) => (
+                    <SelectItem key={y} value={y}>{y}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -121,12 +139,10 @@ export function ClassementModule() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Toutes les regions</SelectItem>
-                  <SelectItem value="Analamanga">Analamanga</SelectItem>
-                  <SelectItem value="Vakinankaratra">Vakinankaratra</SelectItem>
-                  <SelectItem value="Haute Matsiatra">Haute Matsiatra</SelectItem>
-                  <SelectItem value="Atsinanana">Atsinanana</SelectItem>
-                  <SelectItem value="Boeny">Boeny</SelectItem>
+                  <SelectItem value="all">Toutes les régions</SelectItem>
+                  {regions.map((r) => (
+                    <SelectItem key={r} value={r}>{r}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -181,7 +197,11 @@ export function ClassementModule() {
                 <TrendingUp className="h-6 w-6 text-success" />
               </div>
               <div>
-                <p className="text-2xl font-bold">89.2%</p>
+                <p className="text-2xl font-bold">
+                  {filteredData.length > 0
+                    ? (filteredData.reduce((s, e) => s + e.tauxReussite, 0) / filteredData.length).toFixed(1) + "%"
+                    : "-"}
+                </p>
                 <p className="text-sm text-muted-foreground">Taux moyen</p>
               </div>
             </div>
@@ -194,7 +214,9 @@ export function ClassementModule() {
                 <Trophy className="h-6 w-6 text-warning" />
               </div>
               <div>
-                <p className="text-2xl font-bold">94.4%</p>
+                <p className="text-2xl font-bold">
+                  {filteredData.length > 0 ? `${Math.max(...filteredData.map((e) => e.tauxReussite)).toFixed(1)}%` : "-"}
+                </p>
                 <p className="text-sm text-muted-foreground">Meilleur taux</p>
               </div>
             </div>
@@ -207,7 +229,9 @@ export function ClassementModule() {
                 <Medal className="h-6 w-6 text-secondary" />
               </div>
               <div>
-                <p className="text-2xl font-bold">280</p>
+                <p className="text-2xl font-bold">
+                  {filteredData.reduce((s, e) => s + e.mentionTB, 0).toLocaleString()}
+                </p>
                 <p className="text-sm text-muted-foreground">Mentions TB</p>
               </div>
             </div>
@@ -225,6 +249,15 @@ export function ClassementModule() {
         </CardHeader>
         <CardContent>
           <div className="rounded-md border overflow-x-auto">
+            {loading ? (
+              <div className="flex justify-center py-16">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+              </div>
+            ) : filteredData.length === 0 ? (
+              <p className="py-12 text-center text-sm text-muted-foreground">
+                Aucun établissement classé pour cet examen et cette session.
+              </p>
+            ) : (
             <Table>
               <TableHeader>
                 <TableRow>
@@ -261,7 +294,7 @@ export function ClassementModule() {
                       </div>
                     </TableCell>
                     <TableCell className="font-medium">{etab.nom}</TableCell>
-                    <TableCell>{etab.ville}</TableCell>
+                    <TableCell>{etab.ville || etab.region}</TableCell>
                     <TableCell>
                       <Badge variant={etab.type === "Public" ? "default" : "secondary"}>
                         {etab.type}
@@ -285,6 +318,7 @@ export function ClassementModule() {
                 ))}
               </TableBody>
             </Table>
+            )}
           </div>
         </CardContent>
       </Card>

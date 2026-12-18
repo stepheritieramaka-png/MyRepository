@@ -1,79 +1,140 @@
 "use client"
 
-import { useState } from "react"
-import { Search, Check, X, Bell, Filter } from "lucide-react"
+import { useState, useEffect, useMemo } from "react"
+import { Search, Check, Bell } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
+interface Notification {
+  id: string
+  titre: string
+  message: string
+  type: string
+  date: string
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  EN_ATTENTE: "en attente",
+  EN_TRAITEMENT: "en cours de traitement",
+  PRET: "prête",
+  LIVRE: "livrée",
+  ANNULEE: "annulée",
+}
+
+const RECLAMATION_LABELS: Record<string, string> = {
+  EN_ATTENTE: "en attente",
+  EN_COURS: "en cours d'examen",
+  RESOLUE: "résolue",
+  REJETEE: "rejetée",
+}
+
 export default function CandidatNotificationsPage() {
+  const [notifications, setNotifications] = useState<Notification[]>([])
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [filterType, setFilterType] = useState("all")
   const [filterRead, setFilterRead] = useState("all")
+  const [readIds, setReadIds] = useState<Set<string>>(new Set())
 
-  const mockNotifications = [
-    {
-      id: 1,
-      titre: "Publication des résultats BAC 2025",
-      message: "Les résultats du BAC 2025 sont maintenant disponibles. Connectez-vous pour consulter vos résultats.",
-      type: "Publication",
-      date: "15/07/2025 10:00",
-      lu: false,
-    },
-    {
-      id: 2,
-      titre: "Votre demande de diplôme est prête",
-      message: "Votre demande de diplôme pour le BAC 2025 est prête. Vous pouvez venir le récupérer au centre.",
-      type: "Diplôme",
-      date: "25/07/2025 14:30",
-      lu: false,
-    },
-    {
-      id: 3,
-      titre: "Réponse à votre réclamation",
-      message: "Votre réclamation concernant la note de Philosophie a été traitée. Veuillez consulter la réponse dans l'onglet Réclamations.",
-      type: "Réclamation",
-      date: "20/07/2025 09:15",
-      lu: true,
-    },
-    {
-      id: 4,
-      titre: "Rappel : Délai de réclamation",
-      message: "Le délai de réclamation pour les résultats du BAC 2025 expire dans 7 jours.",
-      type: "Système",
-      date: "22/07/2025 08:00",
-      lu: true,
-    },
-  ]
+  useEffect(() => {
+    try {
+      const stored = sessionStorage.getItem("notif-read")
+      if (stored) setReadIds(new Set(JSON.parse(stored)))
+    } catch {}
+  }, [])
 
-  const filteredNotifications = mockNotifications.filter((notification) => {
-    const matchSearch =
-      !search ||
-      notification.titre.toLowerCase().includes(search.toLowerCase()) ||
-      notification.message.toLowerCase().includes(search.toLowerCase())
-    const matchType = filterType === "all" || notification.type === filterType
-    const matchRead = filterRead === "all" || (filterRead === "lu" ? notification.lu : !notification.lu)
-    return matchSearch && matchType && matchRead
-  })
+  useEffect(() => {
+    fetch("/api/candidat")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const c = data?.candidat
+        if (!c) return
+        const notifs: Notification[] = []
 
-  const markAsRead = (id: number) => {
-    alert(`Notification ${id} marquée comme lue`)
+        for (const r of c.resultats || []) {
+          if (r.exam?.published) {
+            notifs.push({
+              id: `res-${r.id}`,
+              titre: `Résultats ${r.exam.type} ${r.exam.year} disponibles`,
+              message: `Vos résultats du ${r.exam.type} ${r.exam.year} sont publiés. Moyenne : ${r.moyenne?.toFixed(2)} — ${r.decision === "ADMIS" ? "Admis" : r.decision === "AJOURNE" ? "Ajourné" : "Non admis"}.`,
+              type: "Publication",
+              date: new Date(r.exam.datePublication || r.updatedAt || Date.now()).toLocaleString("fr-FR"),
+            })
+          }
+        }
+        for (const d of c.demandeDiplomes || []) {
+          notifs.push({
+            id: `dip-${d.id}`,
+            titre: `Demande de diplôme ${STATUS_LABELS[d.status] || d.status}`,
+            message: `Votre demande de diplôme ${d.exam?.type || ""} ${d.exam?.year || ""} est ${STATUS_LABELS[d.status] || d.status}. Code de suivi : ${d.codeSuivi}.`,
+            type: "Diplôme",
+            date: new Date(d.updatedAt || d.dateDemande).toLocaleString("fr-FR"),
+          })
+        }
+        for (const r of c.reclamations || []) {
+          if (r.reponse) {
+            notifs.push({
+              id: `rec-${r.id}`,
+              titre: `Réponse à votre réclamation`,
+              message: `Votre réclamation (${r.type}) est ${RECLAMATION_LABELS[r.statut] || r.statut}. Réponse : ${r.reponse}`,
+              type: "Réclamation",
+              date: new Date(r.updatedAt || r.date).toLocaleString("fr-FR"),
+            })
+          }
+        }
+
+        notifs.sort((a, b) => b.date.localeCompare(a.date))
+        setNotifications(notifs.slice(0, 30))
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
+
+  const persistRead = (ids: Set<string>) => {
+    setReadIds(ids)
+    try {
+      sessionStorage.setItem("notif-read", JSON.stringify([...ids]))
+    } catch {}
+  }
+
+  const markAsRead = (id: string) => {
+    const next = new Set(readIds)
+    next.add(id)
+    persistRead(next)
   }
 
   const markAllAsRead = () => {
-    alert("Toutes les notifications marquées comme lues")
+    persistRead(new Set(notifications.map((n) => n.id)))
   }
+
+  const filteredNotifications = useMemo(
+    () =>
+      notifications.filter((n) => {
+        const matchSearch =
+          !search ||
+          n.titre.toLowerCase().includes(search.toLowerCase()) ||
+          n.message.toLowerCase().includes(search.toLowerCase())
+        const matchType = filterType === "all" || n.type === filterType
+        const isRead = readIds.has(n.id)
+        const matchRead = filterRead === "all" || (filterRead === "lu" ? isRead : !isRead)
+        return matchSearch && matchType && matchRead
+      }),
+    [notifications, search, filterType, filterRead, readIds]
+  )
+
+  const unreadCount = notifications.filter((n) => !readIds.has(n.id)).length
 
   return (
     <div className="px-6 py-8">
       <div className="mb-8 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Notifications</h1>
-          <p className="text-muted-foreground">Vos notifications et alertes</p>
+          <p className="text-muted-foreground">Vos notifications et alertes ({unreadCount} non lue{unreadCount > 1 ? "s" : ""})</p>
         </div>
-        <Button variant="outline" onClick={markAllAsRead}>
+        <Button variant="outline" onClick={markAllAsRead} disabled={unreadCount === 0}>
           <Check className="mr-2 h-4 w-4" />
           Tout marquer comme lu
         </Button>
@@ -105,7 +166,6 @@ export default function CandidatNotificationsPage() {
                 <SelectItem value="Publication">Publication</SelectItem>
                 <SelectItem value="Diplôme">Diplôme</SelectItem>
                 <SelectItem value="Réclamation">Réclamation</SelectItem>
-                <SelectItem value="Système">Système</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -127,54 +187,58 @@ export default function CandidatNotificationsPage() {
 
       {/* Notifications List */}
       <div className="space-y-4">
-        {filteredNotifications.map((notification) => (
-          <Card
-            key={notification.id}
-            className={`border-border bg-card ${!notification.lu ? "border-l-4 border-l-primary" : ""}`}
-          >
-            <CardContent className="p-6">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-start gap-4 flex-1">
-                  <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${
-                    !notification.lu ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
-                  }`}>
-                    <Bell className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className={`font-semibold ${!notification.lu ? "text-foreground" : "text-muted-foreground"}`}>
-                        {notification.titre}
-                      </h3>
-                      {!notification.lu && <Badge className="bg-primary text-primary-foreground">Nouveau</Badge>}
+        {loading ? (
+          <div className="flex items-center justify-center py-16">
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          </div>
+        ) : (
+          filteredNotifications.map((notification) => {
+            const isRead = readIds.has(notification.id)
+            return (
+              <Card
+                key={notification.id}
+                className={`border-border bg-card ${!isRead ? "border-l-4 border-l-primary" : ""}`}
+              >
+                <CardContent className="p-6">
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-start gap-4 flex-1">
+                      <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${
+                        !isRead ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                      }`}>
+                        <Bell className="h-5 w-5" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <h3 className={`font-semibold ${!isRead ? "text-foreground" : "text-muted-foreground"}`}>
+                            {notification.titre}
+                          </h3>
+                          {!isRead && <Badge className="bg-primary text-primary-foreground">Nouveau</Badge>}
+                        </div>
+                        <p className="text-sm text-muted-foreground mb-2">{notification.message}</p>
+                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                          <span>{notification.type}</span>
+                          <span>•</span>
+                          <span>{notification.date}</span>
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-sm text-muted-foreground mb-2">{notification.message}</p>
-                    <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                      <span>{notification.type}</span>
-                      <span>•</span>
-                      <span>{notification.date}</span>
-                    </div>
+                    {!isRead && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => markAsRead(notification.id)}
+                      >
+                        <Check className="h-4 w-4" />
+                      </Button>
+                    )}
                   </div>
-                </div>
-                <div className="flex gap-2">
-                  {!notification.lu && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => markAsRead(notification.id)}
-                    >
-                      <Check className="h-4 w-4" />
-                    </Button>
-                  )}
-                  <Button variant="ghost" size="icon" className="h-8 w-8">
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-        {filteredNotifications.length === 0 && (
+                </CardContent>
+              </Card>
+            )
+          })
+        )}
+        {!loading && filteredNotifications.length === 0 && (
           <Card className="border-border bg-card">
             <CardContent className="flex items-center justify-center p-12">
               <div className="text-center">

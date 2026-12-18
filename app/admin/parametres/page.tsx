@@ -29,12 +29,12 @@ const initialBacSeries = [
 ]
 
 const initialEtablissements = [
-  { code: "LYC001", name: "Lycée Antananarivo" },
-  { code: "LYC002", name: "Lycée Diego Suarez" },
+  { code: "LYC001", name: "Lycée Andohalo" },
+  { code: "LYC002", name: "Lycée Gallieni" },
   { code: "LYC003", name: "Lycée Mahajanga" },
   { code: "LYC004", name: "Lycée Joffre" },
   { code: "LYC005", name: "Lycée Antsirabe" },
-  { code: "CEP001", name: "Ecole Primaire Antananarivo" },
+  { code: "CEP001", name: "�cole Primaire Ankadifotsy" },
   { code: "CEP002", name: "Ecole Primaire Mahajanga" },
 ]
 
@@ -300,7 +300,7 @@ export default function AdminParametresPage() {
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label>Fuseau horaire</Label>
-                  <Input defaultValue="Indian/Antananarivo (UTC+3)" className="bg-background" readOnly />
+                  <Input defaultValue="UTC" className="bg-background" readOnly />
                 </div>
               </div>
             </CardContent>
@@ -569,7 +569,7 @@ export default function AdminParametresPage() {
                         <div className="flex flex-col gap-2">
                           <Label>Nom de l'etablissement</Label>
                           <Input
-                            placeholder="Ex: Lycée Fianarantsoa"
+                            placeholder="Ex: Lycée Mahajanga"
                             value={newEtablissementName}
                             onChange={(e) => setNewEtablissementName(e.target.value)}
                           />
@@ -668,7 +668,7 @@ export default function AdminParametresPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="flex flex-col gap-2">
                   <Label>Serveur SMTP</Label>
-                  <Input defaultValue="smtp.education.mg" className="bg-background" />
+                  <Input defaultValue="smtp.examnation.org" className="bg-background" />
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label>Port</Label>
@@ -678,7 +678,7 @@ export default function AdminParametresPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="flex flex-col gap-2">
                   <Label>Email expediteur</Label>
-                  <Input defaultValue="noreply@examnation.mg" className="bg-background" />
+                  <Input defaultValue="noreply@examnation.org" className="bg-background" />
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label>Nom expediteur</Label>

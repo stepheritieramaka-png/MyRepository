@@ -1,11 +1,16 @@
 "use client"
 
-import { useState } from "react"
-import { usePathname } from "next/navigation"
+import { useEffect, useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import { User, LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+
+interface CandidatSession {
+  nom: string
+  prenom: string
+  candidatId?: string
+}
 
 export default function CandidatLayout({
   children,
@@ -13,25 +18,53 @@ export default function CandidatLayout({
   children: React.ReactNode
 }) {
   const pathname = usePathname()
-  const isAuthPage = pathname === "/candidat/login" || pathname === "/candidat/inscription"
+  const router = useRouter()
+  const isAuthPage =
+    pathname === "/candidat/login" ||
+    pathname === "/candidat/inscription" ||
+    pathname === "/candidat/mot-de-passe-oublie"
+
+  const [user, setUser] = useState<CandidatSession | null>(null)
+  const [authorized, setAuthorized] = useState(isAuthPage)
+  const [matricule, setMatricule] = useState("")
+
+  useEffect(() => {
+    if (isAuthPage) return
+    fetch("/api/auth/me")
+      .then(async (r) => {
+        if (!r.ok) {
+          router.push(`/candidat/login?redirect=${encodeURIComponent(pathname)}`)
+          return
+        }
+        const data = await r.json()
+        if (data.session?.role !== "CANDIDAT") {
+          router.push("/candidat/login")
+          return
+        }
+        setUser({ nom: data.session.nom, prenom: data.session.prenom, candidatId: data.session.candidatId })
+        // Récupère le matricule
+        fetch("/api/candidat")
+          .then((r2) => (r2.ok ? r2.json() : null))
+          .then((d) => d?.candidat?.matricule && setMatricule(d.candidat.matricule))
+          .catch(() => {})
+        setAuthorized(true)
+      })
+      .catch(() => router.push("/candidat/login"))
+  }, [isAuthPage, pathname, router])
 
   if (isAuthPage) {
     return <>{children}</>
   }
 
-  const router = useRouter()
-  const [user] = useState({
-    nom: "RAKOTOARISOA",
-    prenom: "Jean",
-    email: "jean@example.com",
-    matricule: "2025-BAC-A-001",
-    serie: "A",
-  })
+  if (!authorized || !user) {
+    return <div className="flex min-h-screen items-center justify-center bg-background">Chargement...</div>
+  }
 
-  const handleLogout = () => {
-    if (confirm("Êtes-vous sûr de vouloir vous déconnecter ?")) {
-      router.push("/candidat/login")
-    }
+  const handleLogout = async () => {
+    if (!confirm("Êtes-vous sûr de vouloir vous déconnecter ?")) return
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {})
+    router.push("/candidat/login")
+    router.refresh()
   }
 
   return (
@@ -47,7 +80,7 @@ export default function CandidatLayout({
               </div>
               <div>
                 <p className="text-sm font-medium text-foreground">{user.prenom} {user.nom}</p>
-                <p className="text-xs text-muted-foreground">{user.matricule}</p>
+                <p className="text-xs text-muted-foreground font-mono">{matricule || "Candidat"}</p>
               </div>
             </div>
           </div>

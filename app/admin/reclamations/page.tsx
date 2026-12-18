@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { MessageSquare, Search, Filter, Clock, CheckCircle, XCircle, AlertCircle, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -21,74 +21,25 @@ interface Reclamation {
   motif: string
   description: string
   statut: "en_attente" | "en_cours" | "resolue" | "rejetee"
+  statutDb: string
+  idDb: string
   date: string
   reponse?: string
 }
 
-const mockReclamations: Reclamation[] = [
-  {
-    id: "REC-001",
-    type: "note",
-    candidat: "RAKOTOARISOA Jean",
-    matricule: "2025-BAC-12345",
-    examen: "BAC",
-    session: "2025",
-    motif: "Erreur de note en Mathematiques",
-    description: "Ma note affichee est de 8/20 alors que j'ai eu 12/20 sur ma copie",
-    statut: "en_attente",
-    date: "2025-10-14",
-  },
-  {
-    id: "REC-002",
-    type: "decision",
-    candidat: "ANDRIANAIVO Marie",
-    matricule: "2025-BAC-23456",
-    examen: "BAC",
-    session: "2025",
-    motif: "Decision incoherente",
-    description: "Ma moyenne est de 10.5 mais je suis declaree non admise",
-    statut: "en_cours",
-    date: "2025-10-13",
-  },
-  {
-    id: "REC-003",
-    type: "diplome",
-    candidat: "RAZAFINDRABE Hery",
-    matricule: "2024-BAC-34567",
-    examen: "BAC",
-    session: "2024",
-    motif: "Diplome non recu",
-    description: "J'ai passe mon diplome il y a 3 mois et je ne l'ai toujours pas recu",
-    statut: "resolue",
-    date: "2025-09-20",
-    reponse: "Diplome envoye le 25/09/2025 via courrier recommande",
-  },
-  {
-    id: "REC-004",
-    type: "note",
-    candidat: "RASOANAIVO Noro",
-    matricule: "2025-BEC-45678",
-    examen: "BEPC",
-    session: "2025",
-    motif: "Nom mal orthographie",
-    description: "Mon nom est mal orthographie sur le releve de notes",
-    statut: "en_attente",
-    date: "2025-10-15",
-  },
-  {
-    id: "REC-005",
-    type: "autre",
-    candidat: "RAHARISON Rado",
-    matricule: "2025-CEP-56789",
-    examen: "CEPE",
-    session: "2025",
-    motif: "Information manquante",
-    description: "Je ne trouve pas mon resultat sur la plateforme",
-    statut: "rejetee",
-    date: "2025-10-10",
-    reponse: "Candidat non present dans la base de donnees de cette session",
-  },
-]
+const TYPE_FROM_DB: Record<string, Reclamation["type"]> = {
+  NOTE: "note",
+  DECISION: "decision",
+  DIPLOME: "diplome",
+  AUTRE: "autre",
+}
+
+const STATUT_FROM_DB: Record<string, Reclamation["statut"]> = {
+  EN_ATTENTE: "en_attente",
+  EN_COURS: "en_cours",
+  RESOLUE: "resolue",
+  REJETEE: "rejetee",
+}
 
 function getTypeBadge(type: Reclamation["type"]) {
   const config = {
@@ -118,13 +69,46 @@ function getStatusBadge(statut: Reclamation["statut"]) {
 }
 
 export default function AdminReclamationsPage() {
+  const [reclamations, setReclamations] = useState<Reclamation[]>([])
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [filterType, setFilterType] = useState("all")
   const [filterStatut, setFilterStatut] = useState("all")
   const [selectedReclamation, setSelectedReclamation] = useState<Reclamation | null>(null)
   const [response, setResponse] = useState("")
 
-  const filtered = mockReclamations.filter((r) => {
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch("/api/reclamations?all=1")
+      const data = res.ok ? await res.json() : []
+      setReclamations(
+        (Array.isArray(data) ? data : []).map((r: any) => ({
+          id: r.id.slice(0, 8).toUpperCase(),
+          idDb: r.id,
+          type: TYPE_FROM_DB[r.type] || "autre",
+          candidat: `${r.candidat?.prenom || ""} ${r.candidat?.nom || ""}`.trim() || "-",
+          matricule: r.candidat?.matricule || "-",
+          examen: "-",
+          session: "-",
+          motif: r.motif || "-",
+          description: r.description || "",
+          statut: STATUT_FROM_DB[r.statut] || "en_attente",
+          statutDb: r.statut,
+          date: r.date ? new Date(r.date).toLocaleDateString("fr-FR") : "-",
+          reponse: r.reponse || undefined,
+        }))
+      )
+    } catch {
+      setReclamations([])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const filtered = reclamations.filter((r) => {
     const matchSearch =
       !search ||
       r.candidat.toLowerCase().includes(search.toLowerCase()) ||
@@ -135,11 +119,20 @@ export default function AdminReclamationsPage() {
     return matchSearch && matchType && matchStatut
   })
 
-  const handleRespond = () => {
-    if (selectedReclamation) {
-      alert("Reponse envoyee au candidat")
+  const handleRespond = async () => {
+    if (!selectedReclamation) return
+    const res = await fetch(`/api/reclamations/${selectedReclamation.idDb}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reponse: response, statut: "RESOLUE" }),
+    })
+    if (res.ok) {
+      alert("Réponse envoyée au candidat")
       setSelectedReclamation(null)
       setResponse("")
+      load()
+    } else {
+      alert("Erreur lors de l'envoi de la réponse")
     }
   }
 
@@ -158,7 +151,7 @@ export default function AdminReclamationsPage() {
               <MessageSquare className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-foreground">{mockReclamations.length}</p>
+              <p className="text-2xl font-bold text-foreground">{reclamations.length}</p>
               <p className="text-xs text-muted-foreground">Total</p>
             </div>
           </CardContent>
@@ -169,7 +162,7 @@ export default function AdminReclamationsPage() {
               <Clock className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-foreground">{mockReclamations.filter((r) => r.statut === "en_attente").length}</p>
+              <p className="text-2xl font-bold text-foreground">{reclamations.filter((r) => r.statut === "en_attente").length}</p>
               <p className="text-xs text-muted-foreground">En attente</p>
             </div>
           </CardContent>
@@ -180,7 +173,7 @@ export default function AdminReclamationsPage() {
               <AlertCircle className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-foreground">{mockReclamations.filter((r) => r.statut === "en_cours").length}</p>
+              <p className="text-2xl font-bold text-foreground">{reclamations.filter((r) => r.statut === "en_cours").length}</p>
               <p className="text-xs text-muted-foreground">En cours</p>
             </div>
           </CardContent>
@@ -191,7 +184,7 @@ export default function AdminReclamationsPage() {
               <CheckCircle className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-2xl font-bold text-foreground">{mockReclamations.filter((r) => r.statut === "resolue").length}</p>
+              <p className="text-2xl font-bold text-foreground">{reclamations.filter((r) => r.statut === "resolue").length}</p>
               <p className="text-xs text-muted-foreground">Resolues</p>
             </div>
           </CardContent>
@@ -356,7 +349,7 @@ export default function AdminReclamationsPage() {
                 {filtered.length === 0 && (
                   <tr>
                     <td colSpan={8} className="px-6 py-10 text-center text-muted-foreground">
-                      Aucune reclamation trouvee.
+                      {loading ? "Chargement..." : "Aucune reclamation trouvee."}
                     </td>
                   </tr>
                 )}

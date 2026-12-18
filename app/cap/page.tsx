@@ -3,13 +3,13 @@
 import { ConsultationForm } from "@/components/consultation/consultation-form"
 import { ResultCard } from "@/components/consultation/result-card"
 import { useState } from "react"
-import { mockResults } from "@/lib/mock-data"
+import type { Result } from "@/lib/mock-data"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { BookOpen, Award, Users } from "lucide-react"
 
 export default function CAPPage() {
-  const [selectedResult, setSelectedResult] = useState<typeof mockResults[0] | null>(null)
+  const [selectedResult, setSelectedResult] = useState<Result | null>(null)
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">

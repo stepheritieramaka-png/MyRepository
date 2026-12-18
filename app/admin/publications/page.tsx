@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 
 interface Publication {
   id: string
+  examId: string
   examen: string
   session: number
   region: string
@@ -25,14 +26,19 @@ interface Publication {
   publiePar?: string
 }
 
-const mockPublications: Publication[] = [
-  { id: "PUB-001", examen: "BAC", session: 2024, region: "National", datePublication: "2024-07-15", heurePublication: "08:00", statut: "publiee", candidats: 125000, bloquee: true, publiePar: "Admin Systeme" },
-  { id: "PUB-002", examen: "BEPC", session: 2024, region: "National", datePublication: "2024-07-10", heurePublication: "10:00", statut: "publiee", candidats: 185000, bloquee: true, publiePar: "Admin Systeme" },
-  { id: "PUB-003", examen: "CEPE", session: 2024, region: "National", datePublication: "2024-07-05", heurePublication: "08:00", statut: "publiee", candidats: 320000, bloquee: true, publiePar: "Admin Systeme" },
-  { id: "PUB-004", examen: "BAC", session: 2025, region: "Analamanga", datePublication: "2025-07-15", heurePublication: "08:00", statut: "programmee", candidats: 45000, bloquee: false },
-  { id: "PUB-005", examen: "BAC", session: 2025, region: "Vakinankaratra", datePublication: "2025-07-15", heurePublication: "08:00", statut: "programmee", candidats: 28000, bloquee: false },
-  { id: "PUB-006", examen: "BEPC", session: 2025, region: "National", datePublication: "2025-07-10", heurePublication: "10:00", statut: "en_attente", candidats: 195000, bloquee: false },
-]
+const STATUT_FROM_DB: Record<string, Publication["statut"]> = {
+  PROGRAMMEE: "programmee",
+  PUBLIEE: "publiee",
+  ANNULEE: "annulee",
+  EN_ATTENTE: "en_attente",
+}
+
+const STATUT_TO_DB: Record<string, string> = {
+  programmee: "PROGRAMMEE",
+  publiee: "PUBLIEE",
+  annulee: "ANNULEE",
+  en_attente: "EN_ATTENTE",
+}
 
 const statutConfig = {
   programmee: { label: "Programmee", color: "bg-primary text-primary-foreground", icon: Clock },
@@ -42,7 +48,10 @@ const statutConfig = {
 }
 
 export default function PublicationsPage() {
-  const [publications, setPublications] = useState<Publication[]>(mockPublications)
+  const [publications, setPublications] = useState<Publication[]>([])
+  const [loading, setLoading] = useState(true)
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
   const [filterExamen, setFilterExamen] = useState("all")
   const [filterStatut, setFilterStatut] = useState("all")
   const [newPub, setNewPub] = useState({
@@ -54,25 +63,102 @@ export default function PublicationsPage() {
     candidats: ""
   })
 
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch("/api/publications?all=1")
+      const data = res.ok ? await res.json() : []
+      setPublications(
+        (Array.isArray(data) ? data : []).map((p: any) => ({
+          id: p.id,
+          examId: p.examId,
+          examen: p.exam?.type || "-",
+          session: p.exam?.year || 0,
+          region: p.region,
+          datePublication: p.datePublication ? new Date(p.datePublication).toISOString().slice(0, 10) : "-",
+          heurePublication: p.heurePublication || "-",
+          statut: STATUT_FROM_DB[p.statut] || "en_attente",
+          candidats: p.candidats || 0,
+          bloquee: !!p.bloquee,
+          publiePar: p.publiePar,
+        }))
+      )
+    } catch {
+      setPublications([])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
   const filteredPublications = publications.filter(pub => {
     if (filterExamen !== "all" && pub.examen !== filterExamen) return false
     if (filterStatut !== "all" && pub.statut !== filterStatut) return false
     return true
   })
 
+  const patchPublication = async (id: string, data: any) => {
+    const res = await fetch(`/api/publications/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    })
+    if (res.ok) load()
+    else alert("Erreur lors de la mise à jour")
+  }
+
   const handleToggleBlock = (id: string) => {
-    setPublications(prev => prev.map(pub => 
-      pub.id === id ? { ...pub, bloquee: !pub.bloquee } : pub
-    ))
+    const pub = publications.find((p) => p.id === id)
+    if (pub) patchPublication(id, { bloquee: !pub.bloquee })
   }
 
   const handleToggleVisibility = (id: string) => {
-    setPublications(prev => prev.map(pub => 
-      pub.id === id ? { 
-        ...pub, 
-        statut: pub.statut === "publiee" ? "programmee" : "publiee" 
-      } : pub
-    ))
+    const pub = publications.find((p) => p.id === id)
+    if (!pub) return
+    patchPublication(id, { statut: pub.statut === "publiee" ? "PROGRAMMEE" : "PUBLIEE" })
+  }
+
+  const handleCreate = async () => {
+    if (!newPub.examen || !newPub.region || !newPub.datePublication) {
+      alert("Examen, région et date requis")
+      return
+    }
+    setSaving(true)
+    try {
+      // Résoudre l'examen correspondant
+      const examsRes = await fetch("/api/exams")
+      const exams = examsRes.ok ? await examsRes.json() : []
+      const exam = (Array.isArray(exams) ? exams : []).find(
+        (e: any) => e.type === newPub.examen && e.year === parseInt(newPub.session)
+      )
+      if (!exam) {
+        alert("Aucun examen trouvé pour ce type et cette session")
+        return
+      }
+      const res = await fetch("/api/publications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          examId: exam.id,
+          region: newPub.region,
+          datePublication: newPub.datePublication,
+          heurePublication: newPub.heurePublication,
+          candidats: parseInt(newPub.candidats) || 0,
+          statut: "PROGRAMMEE",
+        }),
+      })
+      if (res.ok) {
+        setDialogOpen(false)
+        setNewPub({ examen: "", session: "2025", region: "", datePublication: "", heurePublication: "08:00", candidats: "" })
+        load()
+      } else {
+        const d = await res.json().catch(() => ({}))
+        alert(d.error || "Erreur lors de la création")
+      }
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -172,7 +258,7 @@ export default function PublicationsPage() {
                 </Select>
               </div>
               <div className="flex-1" />
-              <Dialog>
+              <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
                 <DialogTrigger asChild>
                   <Button className="bg-primary hover:bg-primary/90">
                     <Plus className="h-4 w-4 mr-2" />
@@ -258,9 +344,9 @@ export default function PublicationsPage() {
                       />
                     </div>
                     <div className="flex justify-end gap-3 pt-4">
-                      <Button variant="outline">Annuler</Button>
-                      <Button className="bg-primary hover:bg-primary/90">
-                        Programmer
+                      <Button variant="outline" onClick={() => setDialogOpen(false)}>Annuler</Button>
+                      <Button className="bg-primary hover:bg-primary/90" onClick={handleCreate} disabled={saving}>
+                        {saving ? "Enregistrement..." : "Programmer"}
                       </Button>
                     </div>
                   </div>
@@ -334,7 +420,7 @@ export default function PublicationsPage() {
                         <TableCell>
                           <div className="flex items-center gap-2">
                             {pub.statut === "programmee" && (
-                              <Button size="sm" variant="outline" className="h-8">
+                              <Button size="sm" variant="outline" className="h-8" onClick={() => patchPublication(pub.id, { statut: "PUBLIEE" })}>
                                 <Play className="h-3 w-3 mr-1" />
                                 Publier
                               </Button>
@@ -358,6 +444,13 @@ export default function PublicationsPage() {
                       </TableRow>
                     )
                   })}
+                  {filteredPublications.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                        {loading ? "Chargement..." : "Aucune publication trouvée."}
+                      </TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </div>

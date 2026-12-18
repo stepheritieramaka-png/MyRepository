@@ -24,26 +24,8 @@ export default function RootLayout({
   return (
     <html lang="fr" suppressHydrationWarning>
       <body className={`${inter.variable} ${sourceSans.variable} font-sans antialiased`}>
-        {/* Drapeau RCA Bandeau au-dessus du menu */}
-        <div className="relative h-2 w-full">
-          <div className="flex h-full">
-            {/* Bleu à gauche */}
-            <div className="flex-1 bg-[#0055A5] relative">
-              {/* Étoile jaune */}
-              <div className="absolute top-0 left-1 text-[#FFD700] text-[6px]">
-                ★
-              </div>
-            </div>
-            {/* Blanc à gauche */}
-            <div className="flex-1 bg-white"></div>
-            {/* Rouge au milieu */}
-            <div className="flex-1 bg-[#CE1126]"></div>
-            {/* Vert à droite */}
-            <div className="flex-1 bg-[#009843]"></div>
-            {/* Jaune à droite */}
-            <div className="flex-1 bg-[#FFD700]"></div>
-          </div>
-        </div>
+        {/* Bandeau institutionnel */}
+        <div className="h-2 w-full bg-gradient-to-r from-primary via-accent to-secondary" />
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

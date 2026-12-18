@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Eye, CheckCircle, AlertTriangle, Search, BarChart3 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,139 +8,140 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Progress } from "@/components/ui/progress"
 
-interface VerificationData {
-  id: number
-  matricule: string
-  nom: string
-  prenom: string
-  moyenne: number
-  mention: string
-  decision: string
-  rang: number
-  details: {
-    total: number
-    admis: number
-    nonAdmis: number
-    tauxReussite: number
-  }
+const MENTION_LABELS: Record<string, string> = {
+  TRES_BIEN: "Très Bien",
+  BIEN: "Bien",
+  ASSEZ_BIEN: "Assez Bien",
+  PASSABLE: "Passable",
+  INSUFFISANT: "Insuffisant",
 }
 
-const mockVerificationData: VerificationData[] = [
-  {
-    id: 1,
-    matricule: "2025-BAC-001",
-    nom: "RAKOTOARISOA",
-    prenom: "Jean",
-    moyenne: 14.29,
-    mention: "Bien",
-    decision: "Admis",
-    rang: 45,
-    details: { total: 100, admis: 78, nonAdmis: 22, tauxReussite: 78 },
-  },
-  {
-    id: 2,
-    matricule: "2025-BAC-002",
-    nom: "ANDRIANAIVO",
-    prenom: "Marie",
-    moyenne: 16.5,
-    mention: "Tres Bien",
-    decision: "Admis",
-    rang: 12,
-    details: { total: 100, admis: 78, nonAdmis: 22, tauxReussite: 78 },
-  },
-  {
-    id: 3,
-    matricule: "2025-BAC-003",
-    nom: "RAZAFINDRABE",
-    prenom: "Hery",
-    moyenne: 8.29,
-    mention: "Insuffisant",
-    decision: "Non Admis",
-    rang: null,
-    details: { total: 100, admis: 78, nonAdmis: 22, tauxReussite: 78 },
-  },
-  {
-    id: 4,
-    matricule: "2025-BAC-004",
-    nom: "RASOANAIVO",
-    prenom: "Noro",
-    moyenne: 10.0,
-    mention: "Passable",
-    decision: "Admis",
-    rang: 72,
-    details: { total: 100, admis: 78, nonAdmis: 22, tauxReussite: 78 },
-  },
-]
+const DECISION_LABELS: Record<string, string> = {
+  ADMIS: "Admis",
+  AJOURNE: "Ajourné",
+  NON_ADMIS: "Non admis",
+}
 
 export default function SaisieVerificationPage() {
-  const [selectedExam, setSelectedExam] = useState("BAC")
-  const [selectedSession, setSelectedSession] = useState("2025")
+  const [exams, setExams] = useState<any[]>([])
+  const [examId, setExamId] = useState("")
+  const [results, setResults] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadingResults, setLoadingResults] = useState(false)
   const [search, setSearch] = useState("")
-  const [verified, setVerified] = useState(false)
+  const [validated, setValidated] = useState(false)
+  const [validating, setValidating] = useState(false)
 
-  const filteredData = mockVerificationData.filter(
+  useEffect(() => {
+    fetch("/api/exams")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setExams(data)
+          const first = data[0]
+          if (first) {
+            setExamId(first.id)
+            setValidated(!!first.published)
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    if (!examId) return
+    setLoadingResults(true)
+    fetch(`/api/results?all=1&examId=${examId}`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => Array.isArray(data) && setResults(data))
+      .catch(() => setResults([]))
+      .finally(() => setLoadingResults(false))
+    const exam = exams.find((e) => e.id === examId)
+    setValidated(!!exam?.published)
+  }, [examId])
+
+  const selectedExam = exams.find((e) => e.id === examId)
+
+  const filteredData = results.filter(
     (d) =>
       !search ||
-      d.matricule.toLowerCase().includes(search.toLowerCase()) ||
-      d.nom.toLowerCase().includes(search.toLowerCase()) ||
-      d.prenom.toLowerCase().includes(search.toLowerCase())
+      (d.candidat?.matricule || "").toLowerCase().includes(search.toLowerCase()) ||
+      (d.candidat?.nom || "").toLowerCase().includes(search.toLowerCase()) ||
+      (d.candidat?.prenom || "").toLowerCase().includes(search.toLowerCase())
   )
 
-  const stats = {
-    total: mockVerificationData.length,
-    admis: mockVerificationData.filter((d) => d.decision === "Admis").length,
-    nonAdmis: mockVerificationData.filter((d) => d.decision === "Non Admis").length,
-    moyenne: mockVerificationData.reduce((acc, d) => acc + d.moyenne, 0) / mockVerificationData.length,
+  const stats = useMemo(() => {
+    const admis = results.filter((d) => d.decision === "ADMIS").length
+    const total = results.length
+    const avg = total > 0 ? results.reduce((s, d) => s + (d.moyenne || 0), 0) / total : 0
+    return { total, admis, nonAdmis: total - admis, moyenne: avg }
+  }, [results])
+
+  const handleValidate = async () => {
+    if (!examId) return
+    if (!confirm("Êtes-vous sûr de vouloir publier ces résultats ? Cette action sera enregistrée dans le journal d'audit.")) {
+      return
+    }
+    setValidating(true)
+    try {
+      const res = await fetch(`/api/exams/${examId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ published: true }),
+      })
+      if (res.ok) {
+        setValidated(true)
+        setExams((prev) => prev.map((e) => (e.id === examId ? { ...e, published: true } : e)))
+      } else {
+        const data = await res.json().catch(() => ({}))
+        alert(data.error || "Erreur lors de la publication")
+      }
+    } catch {
+      alert("Erreur réseau")
+    } finally {
+      setValidating(false)
+    }
   }
 
-  const handleValidate = () => {
-    if (confirm("Etes-vous sur de vouloir valider ces resultats ? Cette action sera enregistree dans le journal d'audit.")) {
-      setVerified(true)
-      alert("Resultats valides avec succes !")
-    }
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-32">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    )
   }
 
   return (
     <div className="px-6 py-8 lg:px-10">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-foreground lg:text-3xl">Verification et Apercu</h1>
-          <p className="mt-1 text-muted-foreground">Verifiez les moyennes, mentions et decisions avant validation</p>
+          <h1 className="text-2xl font-bold text-foreground lg:text-3xl">Vérification et Aperçu</h1>
+          <p className="mt-1 text-muted-foreground">Vérifiez les moyennes, mentions et décisions avant publication</p>
         </div>
-        <Button onClick={handleValidate} disabled={verified}>
+        <Button onClick={handleValidate} disabled={validated || validating || !examId}>
           <CheckCircle className="mr-2 h-4 w-4" />
-          {verified ? "Valide" : "Valider les resultats"}
+          {validated ? "Publié" : validating ? "Publication..." : "Publier les résultats"}
         </Button>
       </div>
 
       {/* Session Selection */}
       <Card className="mb-6 border-border bg-card">
         <CardContent className="flex flex-wrap items-end gap-4 p-6">
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-1 flex-col gap-2">
             <Label className="text-sm">Examen</Label>
-            <Select value={selectedExam} onValueChange={setSelectedExam}>
-              <SelectTrigger className="w-44 bg-background">
-                <SelectValue />
+            <Select value={examId} onValueChange={setExamId}>
+              <SelectTrigger className="w-72 bg-background">
+                <SelectValue placeholder="Sélectionnez un examen" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="BAC">BAC</SelectItem>
-                <SelectItem value="BEPC">BEPC</SelectItem>
-                <SelectItem value="CEPE">CEPE</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label className="text-sm">Session</Label>
-            <Select value={selectedSession} onValueChange={setSelectedSession}>
-              <SelectTrigger className="w-32 bg-background">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="2025">2025</SelectItem>
-                <SelectItem value="2024">2024</SelectItem>
+                {exams.map((e) => (
+                  <SelectItem key={e.id} value={e.id}>
+                    {e.type} {e.session === "RATTRAPAGE" ? "(Rattrapage)" : ""} {e.year} — {e.published ? "Publié" : "Non publié"}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -149,7 +150,7 @@ export default function SaisieVerificationPage() {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Matricule, nom ou prenom..."
+                placeholder="Matricule, nom ou prénom..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="bg-background pl-9"
@@ -190,7 +191,7 @@ export default function SaisieVerificationPage() {
             </div>
             <div>
               <p className="text-2xl font-bold text-foreground">{stats.nonAdmis}</p>
-              <p className="text-xs text-muted-foreground">Non Admis</p>
+              <p className="text-xs text-muted-foreground">Non admis</p>
             </div>
           </CardContent>
         </Card>
@@ -201,7 +202,7 @@ export default function SaisieVerificationPage() {
             </div>
             <div>
               <p className="text-2xl font-bold text-foreground">{stats.moyenne.toFixed(2)}</p>
-              <p className="text-xs text-muted-foreground">Moyenne generale</p>
+              <p className="text-xs text-muted-foreground">Moyenne générale</p>
             </div>
           </CardContent>
         </Card>
@@ -210,15 +211,17 @@ export default function SaisieVerificationPage() {
       {/* Success Rate */}
       <Card className="mb-6 border-border bg-card">
         <CardHeader className="border-b border-border px-6 py-4">
-          <CardTitle className="text-base">Taux de reussite</CardTitle>
+          <CardTitle className="text-base">Taux de réussite{selectedExam ? ` — ${selectedExam.type} ${selectedExam.year}` : ""}</CardTitle>
         </CardHeader>
         <CardContent className="p-6">
           <div className="space-y-2">
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground">Candidats admis</span>
-              <span className="font-semibold">{((stats.admis / stats.total) * 100).toFixed(1)}%</span>
+              <span className="font-semibold">
+                {stats.total > 0 ? ((stats.admis / stats.total) * 100).toFixed(1) : "0"}%
+              </span>
             </div>
-            <Progress value={(stats.admis / stats.total) * 100} className="h-2" />
+            <Progress value={stats.total > 0 ? (stats.admis / stats.total) * 100 : 0} className="h-2" />
           </div>
         </CardContent>
       </Card>
@@ -226,56 +229,62 @@ export default function SaisieVerificationPage() {
       {/* Verification Table */}
       <Card className="border-border bg-card">
         <CardHeader className="border-b border-border px-6 py-4">
-          <CardTitle className="text-base">Apercu des resultats</CardTitle>
+          <CardTitle className="text-base">Aperçu des résultats</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" role="table">
-              <thead>
-                <tr className="border-b border-border bg-muted/30">
-                  <th scope="col" className="px-4 py-3 text-left font-semibold text-foreground">Matricule</th>
-                  <th scope="col" className="px-4 py-3 text-left font-semibold text-foreground">Nom</th>
-                  <th scope="col" className="px-4 py-3 text-left font-semibold text-foreground">Prenom</th>
-                  <th scope="col" className="px-4 py-3 text-center font-semibold text-foreground">Moyenne</th>
-                  <th scope="col" className="px-4 py-3 text-center font-semibold text-foreground">Mention</th>
-                  <th scope="col" className="px-4 py-3 text-center font-semibold text-foreground">Decision</th>
-                  <th scope="col" className="px-4 py-3 text-center font-semibold text-foreground">Rang</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredData.map((data) => (
-                  <tr key={data.id} className="border-b border-border last:border-b-0 hover:bg-muted/20">
-                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{data.matricule}</td>
-                    <td className="px-4 py-3 font-medium text-foreground">{data.nom}</td>
-                    <td className="px-4 py-3 text-foreground">{data.prenom}</td>
-                    <td className="px-4 py-3 text-center">
-                      <span className={`font-semibold ${data.moyenne >= 10 ? "text-secondary" : "text-destructive"}`}>
-                        {data.moyenne.toFixed(2)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <Badge variant="outline">{data.mention}</Badge>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <Badge className={data.decision === "Admis" ? "bg-secondary text-secondary-foreground" : "bg-destructive text-destructive-foreground"}>
-                        {data.decision}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-center text-muted-foreground">
-                      {data.rang ? `#${data.rang}` : "-"}
-                    </td>
+          {loadingResults ? (
+            <div className="flex items-center justify-center py-16">
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm" role="table">
+                <thead>
+                  <tr className="border-b border-border bg-muted/30">
+                    <th scope="col" className="px-4 py-3 text-left font-semibold text-foreground">Matricule</th>
+                    <th scope="col" className="px-4 py-3 text-left font-semibold text-foreground">Nom</th>
+                    <th scope="col" className="px-4 py-3 text-left font-semibold text-foreground">Prénom</th>
+                    <th scope="col" className="px-4 py-3 text-center font-semibold text-foreground">Moyenne</th>
+                    <th scope="col" className="px-4 py-3 text-center font-semibold text-foreground">Mention</th>
+                    <th scope="col" className="px-4 py-3 text-center font-semibold text-foreground">Décision</th>
+                    <th scope="col" className="px-4 py-3 text-center font-semibold text-foreground">Rang</th>
                   </tr>
-                ))}
-                {filteredData.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="px-6 py-10 text-center text-muted-foreground">
-                      Aucun resultat trouve.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {filteredData.map((d) => (
+                    <tr key={d.id} className="border-b border-border last:border-b-0 hover:bg-muted/20">
+                      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{d.candidat?.matricule}</td>
+                      <td className="px-4 py-3 font-medium text-foreground">{d.candidat?.nom}</td>
+                      <td className="px-4 py-3 text-foreground">{d.candidat?.prenom}</td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`font-semibold ${(d.moyenne || 0) >= 10 ? "text-secondary" : "text-destructive"}`}>
+                          {(d.moyenne || 0).toFixed(2)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <Badge variant="outline">{MENTION_LABELS[d.mention] || "-"}</Badge>
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <Badge className={d.decision === "ADMIS" ? "bg-secondary text-secondary-foreground" : "bg-destructive text-destructive-foreground"}>
+                          {DECISION_LABELS[d.decision] || d.decision}
+                        </Badge>
+                      </td>
+                      <td className="px-4 py-3 text-center text-muted-foreground">
+                        {d.rang ? `#${d.rang}` : "-"}
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredData.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-10 text-center text-muted-foreground">
+                        Aucun résultat trouvé.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

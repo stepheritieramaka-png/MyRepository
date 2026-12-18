@@ -1,13 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { ShieldCheck, ShieldAlert, Search, QrCode } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { findResultByVerificationCode, mockResults, type Result } from "@/lib/mock-data"
+import type { Result } from "@/lib/mock-data"
 
 export function VerificationModule() {
   const [code, setCode] = useState("")
@@ -15,21 +15,35 @@ export function VerificationModule() {
   const [searched, setSearched] = useState(false)
   const [loading, setLoading] = useState(false)
 
-  function handleVerify(e: React.FormEvent) {
-    e.preventDefault()
+  async function handleVerify(e?: React.FormEvent) {
+    e?.preventDefault()
     setLoading(true)
     setSearched(false)
 
-    setTimeout(() => {
-      const found = findResultByVerificationCode(code.trim())
-      setResult(found || null)
-      setSearched(true)
-      setLoading(false)
-    }, 1000)
+    try {
+      const res = await fetch(`/api/results?code=${encodeURIComponent(code.trim())}`)
+      if (res.ok) {
+        const data = await res.json()
+        setResult(data as Result)
+      } else {
+        setResult(null)
+      }
+    } catch {
+      setResult(null)
+    }
+
+    setSearched(true)
+    setLoading(false)
   }
 
-  // Get a sample code for demo
-  const sampleCode = mockResults[0]?.codeVerification || "XXXX-XXXX-XXXX"
+  // Code de démo : premier résultat seedé (BAC2025000001)
+  const [sampleCode, setSampleCode] = useState<string | null>(null)
+  useEffect(() => {
+    fetch("/api/results?matricule=BAC2025000001&type=BAC&year=2025")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.codeVerification && setSampleCode(d.codeVerification))
+      .catch(() => {})
+  }, [])
 
   return (
     <section className="bg-background px-4 py-12 lg:px-8">
@@ -67,7 +81,7 @@ export function VerificationModule() {
 
                   <div className="rounded-lg border border-border bg-muted/50 p-3">
                     <p className="text-xs text-muted-foreground">
-                      <strong>Code de demo :</strong> {sampleCode}
+                      <strong>Code de demo :</strong> {sampleCode || "Chargement..."}
                     </p>
                   </div>
 
@@ -178,9 +192,9 @@ export function VerificationModule() {
                     variant="default" 
                     className="bg-primary hover:bg-primary/90"
                     onClick={() => {
-                      // Demo: simulate QR scan with first result code
+                      if (!sampleCode) return
                       setCode(sampleCode)
-                      handleVerify({ preventDefault: () => {} } as React.FormEvent)
+                      handleVerify()
                     }}
                   >
                     <QrCode className="mr-2 h-4 w-4" />

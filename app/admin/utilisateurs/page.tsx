@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useCallback } from "react"
 import { Users, Shield, Plus, Search, MoreHorizontal, Key, Ban, Edit, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,14 +24,45 @@ import {
 } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
-const initialUsers = [
-  { id: 1, nom: "RAKOTOARISOA", prenom: "Jean", email: "jean.r@education.mg", role: "Super Admin", status: "Actif", lastLogin: "2025-10-14 08:32" },
-  { id: 2, nom: "ANDRIANAIVO", prenom: "Marie", email: "marie.a@education.mg", role: "Admin Regional", status: "Actif", lastLogin: "2025-10-14 07:15" },
-  { id: 3, nom: "RAZAFINDRABE", prenom: "Hery", email: "hery.r@education.mg", role: "Operateur de Saisie", status: "Actif", lastLogin: "2025-10-13 16:45" },
-  { id: 4, nom: "RASOANAIVO", prenom: "Noro", email: "noro.r@education.mg", role: "Auditeur", status: "Inactif", lastLogin: "2025-09-28 10:20" },
-  { id: 5, nom: "RAHARISON", prenom: "Rado", email: "rado.r@education.mg", role: "Admin Regional", status: "Actif", lastLogin: "2025-10-14 09:01" },
-  { id: 6, nom: "RAJAONARIVELO", prenom: "Sitraka", email: "sitraka.r@education.mg", role: "Operateur de Saisie", status: "Actif", lastLogin: "2025-10-12 14:30" },
-]
+interface AdminUser {
+  id: string
+  nom: string
+  prenom: string
+  email: string
+  role: string
+  roleDb: string
+  status: "Actif" | "Inactif"
+  statusDb: string
+  lastLogin: string
+}
+
+const ROLE_TO_DB: Record<string, string> = {
+  "Super Admin": "SUPER_ADMIN",
+  "Admin Regional": "ADMIN_REGIONAL",
+  "Operateur de Saisie": "OPERATEUR_SAISIE",
+  "Auditeur": "AUDITEUR",
+}
+
+const ROLE_FROM_DB: Record<string, string> = {
+  SUPER_ADMIN: "Super Admin",
+  ADMIN_REGIONAL: "Admin Regional",
+  OPERATEUR_SAISIE: "Operateur de Saisie",
+  AUDITEUR: "Auditeur",
+}
+
+function mapUser(u: any): AdminUser {
+  return {
+    id: u.id,
+    nom: u.nom,
+    prenom: u.prenom,
+    email: u.email,
+    role: ROLE_FROM_DB[u.role] || u.role,
+    roleDb: u.role,
+    status: u.status === "ACTIF" ? "Actif" : "Inactif",
+    statusDb: u.status,
+    lastLogin: u.lastLogin ? new Date(u.lastLogin).toLocaleString("fr-FR") : "-",
+  }
+}
 
 function getRoleBadge(role: string) {
   switch (role) {
@@ -49,11 +80,13 @@ function getRoleBadge(role: string) {
 }
 
 export default function AdminUtilisateursPage() {
-  const [users, setUsers] = useState(initialUsers)
+  const [users, setUsers] = useState<AdminUser[]>([])
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
-  const [selectedUser, setSelectedUser] = useState<typeof initialUsers[0] | null>(null)
+  const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null)
   const [actionDialog, setActionDialog] = useState<"edit" | "reset" | "deactivate" | "create" | null>(null)
   const [newRole, setNewRole] = useState("")
+  const [newPassword, setNewPassword] = useState("")
   const [newUser, setNewUser] = useState({
     nom: "",
     prenom: "",
@@ -61,6 +94,21 @@ export default function AdminUtilisateursPage() {
     role: "Operateur de Saisie",
     password: "",
   })
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const res = await fetch("/api/users")
+      const data = res.ok ? await res.json() : []
+      setUsers(Array.isArray(data) ? data.map(mapUser) : [])
+    } catch {
+      setUsers([])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
 
   const filtered = users.filter(
     (u) =>
@@ -70,56 +118,91 @@ export default function AdminUtilisateursPage() {
       u.email.toLowerCase().includes(search.toLowerCase())
   )
 
-  const handleEditRole = () => {
+  const handleEditRole = async () => {
     if (selectedUser && newRole) {
-      setUsers(users.map(u => u.id === selectedUser.id ? { ...u, role: newRole } : u))
-      alert(`Role modifie pour ${selectedUser.prenom} ${selectedUser.nom}: ${newRole}`)
+      const res = await fetch(`/api/users/${selectedUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: ROLE_TO_DB[newRole] || newRole }),
+      })
+      if (res.ok) {
+        alert(`Rôle modifié pour ${selectedUser.prenom} ${selectedUser.nom}: ${newRole}`)
+        load()
+      } else {
+        alert("Erreur lors de la modification")
+      }
       setActionDialog(null)
       setSelectedUser(null)
       setNewRole("")
     }
   }
 
-  const handleResetPassword = () => {
-    if (selectedUser) {
-      alert(`Mot de passe reinitialise pour ${selectedUser.prenom} ${selectedUser.nom}. Un email a ete envoye.`)
-      setActionDialog(null)
-      setSelectedUser(null)
-    }
-  }
-
-  const handleDeactivate = () => {
-    if (selectedUser) {
-      const newStatus = selectedUser.status === "Actif" ? "Inactif" : "Actif"
-      setUsers(users.map(u => u.id === selectedUser.id ? { ...u, status: newStatus } : u))
-      alert(`Compte ${newStatus === "Inactif" ? "desactive" : "active"} pour ${selectedUser.prenom} ${selectedUser.nom}`)
-      setActionDialog(null)
-      setSelectedUser(null)
-    }
-  }
-
-  const handleCreateUser = () => {
-    if (newUser.nom && newUser.prenom && newUser.email && newUser.password) {
-      const id = Math.max(...users.map(u => u.id)) + 1
-      const user = {
-        id,
-        nom: newUser.nom.toUpperCase(),
-        prenom: newUser.prenom,
-        email: newUser.email,
-        role: newUser.role,
-        status: "Actif" as const,
-        lastLogin: "-",
+  const handleResetPassword = async () => {
+    if (selectedUser && newPassword.length >= 6) {
+      const res = await fetch(`/api/users/${selectedUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: newPassword }),
+      })
+      if (res.ok) {
+        alert(`Mot de passe réinitialisé pour ${selectedUser.prenom} ${selectedUser.nom}.`)
+      } else {
+        alert("Erreur lors de la réinitialisation")
       }
-      setUsers([...users, user])
-      alert(`Utilisateur ${newUser.prenom} ${newUser.nom} cree avec succes !`)
+      setActionDialog(null)
+      setSelectedUser(null)
+      setNewPassword("")
+    }
+  }
+
+  const handleDeactivate = async () => {
+    if (selectedUser) {
+      const newStatusDb = selectedUser.statusDb === "ACTIF" ? "INACTIF" : "ACTIF"
+      const res = await fetch(`/api/users/${selectedUser.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatusDb }),
+      })
+      if (res.ok) {
+        alert(`Compte ${newStatusDb === "INACTIF" ? "désactivé" : "activé"} pour ${selectedUser.prenom} ${selectedUser.nom}`)
+        load()
+      } else {
+        alert("Erreur lors de la mise à jour")
+      }
+      setActionDialog(null)
+      setSelectedUser(null)
+    }
+  }
+
+  const handleCreateUser = async () => {
+    if (newUser.nom && newUser.prenom && newUser.email && newUser.password) {
+      const res = await fetch("/api/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nom: newUser.nom,
+          prenom: newUser.prenom,
+          email: newUser.email,
+          password: newUser.password,
+          role: ROLE_TO_DB[newUser.role] || newUser.role,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        alert(`Utilisateur ${newUser.prenom} ${newUser.nom} créé avec succès !`)
+        load()
+      } else {
+        alert(data.error || "Erreur lors de la création")
+      }
       setActionDialog(null)
       setNewUser({ nom: "", prenom: "", email: "", role: "Operateur de Saisie", password: "" })
     }
   }
 
-  const openActionDialog = (user: typeof initialUsers[0], action: "edit" | "reset" | "deactivate") => {
+  const openActionDialog = (user: AdminUser, action: "edit" | "reset" | "deactivate") => {
     setSelectedUser(user)
     setNewRole(user.role)
+    setNewPassword("")
     setActionDialog(action)
   }
 
@@ -308,18 +391,28 @@ export default function AdminUtilisateursPage() {
               Envoyer un lien de reinitialisation a {selectedUser?.prenom} {selectedUser?.nom}
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4">
+          <div className="py-4 space-y-3">
             <p className="text-sm text-muted-foreground">
-              Un email sera envoye a <strong>{selectedUser?.email}</strong> avec un lien pour reinitialiser le mot de passe.
+              Définir un nouveau mot de passe pour <strong>{selectedUser?.prenom} {selectedUser?.nom}</strong>.
             </p>
+            <div className="space-y-2">
+              <Label htmlFor="new-password">Nouveau mot de passe</Label>
+              <Input
+                id="new-password"
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimum 6 caractères"
+              />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setActionDialog(null)}>
               Annuler
             </Button>
-            <Button onClick={handleResetPassword}>
+            <Button onClick={handleResetPassword} disabled={newPassword.length < 6}>
               <RefreshCw className="mr-2 h-4 w-4" />
-              Envoyer le lien
+              Réinitialiser
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -393,7 +486,7 @@ export default function AdminUtilisateursPage() {
                 type="email"
                 value={newUser.email}
                 onChange={(e) => setNewUser({ ...newUser, email: e.target.value })}
-                placeholder="Ex: jean.r@education.mg"
+                placeholder="Ex: jean.r@examnation.org"
               />
             </div>
             <div className="grid gap-2">
